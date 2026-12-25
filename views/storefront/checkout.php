@@ -36,7 +36,7 @@ $licenseVal = (string) ($old['existing_license_key'] ?? ($defaultLicenseKey ?? '
                         <span class="step-badge">1</span>
                         <div>
                             <h2>Paket &amp; Modul yang Dibeli</h2>
-                            <p>Centang Paket Dasar dan/atau Add-on yang diinginkan.</p>
+                            <p>Centang Modul Add-on dan/atau Tema Premium yang diinginkan (1 License Key berlaku untuk 1 domain sekolah).</p>
                         </div>
                     </div>
 
@@ -55,11 +55,11 @@ $licenseVal = (string) ($old['existing_license_key'] ?? ($defaultLicenseKey ?? '
                                 <div class="checkout-mod-info">
                                     <div class="checkout-mod-title">
                                         <strong><?= Helpers::e($m['name']) ?></strong>
-                                        <span class="badge <?= $m['category'] === 'core' ? 'badge-primary' : 'badge-soft' ?>">
+                                        <span class="badge <?= $m['category'] === 'theme' ? 'badge-warn' : 'badge-primary' ?>">
                                             <?= match ($m['category']) {
-                                                'core' => 'Pro Dasar',
                                                 'theme' => 'Tema Premium',
-                                                default => 'Add-on v' . Helpers::e($m['version']),
+                                                'addon' => 'Add-on v' . Helpers::e($m['version']),
+                                                default => 'Paket v' . Helpers::e($m['version']),
                                             } ?>
                                         </span>
                                     </div>
@@ -164,21 +164,24 @@ $licenseVal = (string) ($old['existing_license_key'] ?? ($defaultLicenseKey ?? '
                         </div>
                     <?php endif; ?>
 
-                    <!-- Opsi Tambahan Terlipat agar Form Tetap Ringkas -->
-                    <details class="optional-details" <?= ($licenseVal !== '' || $domainVal !== '') ? 'open' : '' ?>>
-                        <summary>Opsi Tambahan (Domain Sekolah / Upgrade dari License Key Lama / Catatan)</summary>
-                        <div class="form-grid-2" style="margin-top:12px;">
-                            <div class="form-group">
-                                <label for="target_domain">Domain Website Sekolah (Opsional)</label>
-                                <input type="text" id="target_domain" name="target_domain" placeholder="mtsn1nusantara.sch.id" value="<?= Helpers::e($domainVal) ?>">
-                            </div>
-                            <div class="form-group">
-                                <label for="existing_license_key">License Key Lama (Jika Upgrade Add-on)</label>
-                                <input type="text" id="existing_license_key" name="existing_license_key" placeholder="OPKIT-XXXX-XXXX-XXXX-XXXX" value="<?= Helpers::e($licenseVal) ?>">
-                            </div>
+                    <!-- Domain Lisensi & Upgrade Key -->
+                    <div class="form-grid-2" style="margin-top:14px;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="target_domain">Domain Website Sekolah <span style="font-weight:400; color:var(--muted);">(Opsional — auto-ikat saat aktivasi)</span></label>
+                            <input type="text" id="target_domain" name="target_domain" placeholder="contoh: min1contoh.sch.id" value="<?= Helpers::e($domainVal) ?>">
+                            <small class="field-help">1 License Key berlaku untuk 1 domain produksi. Jika domain belum siap, boleh dikosongkan dan otomatis terikat saat aktivasi pertama.</small>
                         </div>
                         <div class="form-group" style="margin-bottom:0;">
-                            <label for="notes">Catatan Tambahan (Opsional)</label>
+                            <label for="existing_license_key">License Key Lama <span style="font-weight:400; color:var(--muted);">(Isi jika menambah add-on ke lisensi lama)</span></label>
+                            <input type="text" id="existing_license_key" name="existing_license_key" placeholder="OPKIT-XXXX-XXXX-XXXX-XXXX" value="<?= Helpers::e($licenseVal) ?>">
+                            <small class="field-help">Kosongkan bila ini pembelian pertama — License Key baru akan diterbitkan otomatis.</small>
+                        </div>
+                    </div>
+
+                    <details class="optional-details" <?= !empty($old['notes']) ? 'open' : '' ?>>
+                        <summary>Catatan Tambahan (Opsional)</summary>
+                        <div class="form-group" style="margin-top:12px; margin-bottom:0;">
+                            <label for="notes">Catatan untuk Admin</label>
                             <input type="text" id="notes" name="notes" placeholder="Misal: Pakai hosting Domainesia & RDM..." value="<?= Helpers::e((string) ($old['notes'] ?? '')) ?>">
                         </div>
                     </details>

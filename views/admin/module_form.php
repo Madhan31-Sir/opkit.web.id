@@ -7,16 +7,20 @@ $actionUrl = $isEdit ? '/admin/modules/' . (int) $module['id'] . '/update' : '/a
 $featuresText = $isEdit ? implode("\n", $module['features'] ?? []) : '';
 $icons = [
     'puzzle' => 'Puzzle (Default Add-on)',
-    'building' => 'Gedung Sekolah (Core)',
+    'users' => 'Siswa / Guru & Tendik',
     'mail' => 'Surat / Persuratan',
+    'id-card' => 'Kartu Identitas / ID Card',
+    'camera' => 'Studio Pas Foto AI',
+    'book' => 'Buku Induk Siswa',
     'calendar' => 'Kalender / Roster',
-    'file-text' => 'Dokumen / Raport',
-    'monitor' => 'Monitor / Kiosk TV',
-    'users' => 'Pengguna / SDM',
-    'graduation' => 'Pendidikan / Siswa',
-    'award' => 'Prestasi / Penghargaan',
+    'user-cog' => 'Akun Multi-Role WKM',
+    'layers' => 'Bundel Tema Premium',
+    'award' => 'Tema Klasik / Prestasi',
+    'globe' => 'Tema Bento / Web',
+    'sparkles' => 'Tema Futuristik / Gratis',
+    'building' => 'Gedung Sekolah',
+    'file-text' => 'Dokumen',
     'shield' => 'Keamanan / Lisensi',
-    'sparkles' => 'Fitur Unggulan / AI',
 ];
 ?>
 
@@ -46,16 +50,16 @@ $icons = [
             <div class="form-group">
                 <label for="module_key">Module Key (Sesuai config/modules.php SekolahSite) <span class="req">*</span></label>
                 <input type="text" id="module_key" name="module_key" required placeholder="Contoh: perpustakaan, ppdb, persuratan" value="<?= Helpers::e((string) ($module['module_key'] ?? '')) ?>">
-                <small class="field-help">Huruf kecil &amp; underscore. Contoh bawaan SekolahSite: <code>core</code>, <code>persuratan</code>, <code>roster</code>, <code>raport_rdm</code>, <code>tugas</code>.</small>
+                <small class="field-help">Huruf kecil &amp; underscore. Contoh resmi SekolahSite: <code>siswa_guru</code>, <code>persuratan</code>, <code>kartu_identitas</code>, <code>studio_foto</code>, <code>buku_induk</code>, <code>roster</code>, <code>akun</code>, <code>tema_premium</code>.</small>
             </div>
 
             <div class="form-group">
                 <label for="category">Kategori Produk</label>
                 <select id="category" name="category">
-                    <option value="free" <?= (($module['category'] ?? '') === 'free') ? 'selected' : '' ?>>Edisi Gratis (Rp 0 — Unduh Langsung)</option>
-                    <option value="core" <?= (($module['category'] ?? '') === 'core') ? 'selected' : '' ?>>Paket Pro Dasar / Upgrade Pro 1-Klik</option>
+                    <option value="free" <?= (($module['category'] ?? '') === 'free') ? 'selected' : '' ?>>Paket Gratis (Rp 0 — Unduh Langsung)</option>
                     <option value="theme" <?= (($module['category'] ?? '') === 'theme') ? 'selected' : '' ?>>Tema Premium (Bundel / Satuan)</option>
-                    <option value="addon" <?= (($module['category'] ?? 'addon') === 'addon') ? 'selected' : '' ?>>Modul Add-on Lanjutan (Modular)</option>
+                    <option value="addon" <?= (($module['category'] ?? 'addon') === 'addon') ? 'selected' : '' ?>>Modul Add-on (Modular)</option>
+                    <option value="core" <?= (($module['category'] ?? '') === 'core') ? 'selected' : '' ?>>Paket Bundel / Legacy</option>
                 </select>
             </div>
 

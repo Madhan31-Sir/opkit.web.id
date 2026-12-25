@@ -36,7 +36,7 @@ class StorefrontController
         }
 
         Helpers::render('storefront/home', [
-            'pageTitle' => ($settings['brand_name'] ?? 'Operator Kit') . ' — Website & Sistem Informasi Sekolah / Madrasah (Gratis → Pro)',
+            'pageTitle' => ($settings['brand_name'] ?? 'Operator Kit') . ' — Website & Sistem Informasi Sekolah / Madrasah (Paket Gratis + Add-on)',
             'settings' => $settings,
             'freeModule' => $freeModule,
             'coreModules' => $coreModules,
@@ -86,10 +86,10 @@ class StorefrontController
         $rawIds = (string) ($_GET['modules'] ?? $_GET['items'] ?? '');
         $selectedIds = array_values(array_unique(array_filter(array_map('intval', explode(',', $rawIds)), fn($v) => $v > 0)));
 
-        // Default: pilih Upgrade Pro / Core pertama jika user langsung membuka /checkout
+        // Default: pilih add-on utama (siswa_guru) jika user langsung membuka /checkout
         if (empty($selectedIds) && !empty($modules)) {
             foreach ($modules as $m) {
-                if ($m['category'] === 'core') {
+                if ($m['module_key'] === 'siswa_guru') {
                     $selectedIds[] = $m['id'];
                     break;
                 }
@@ -283,32 +283,45 @@ class StorefrontController
     }
 
     /**
-     * API v1: Kompatibel dengan SekolahSite SystemUpdateController::check()
-     * GET /api/v1/check?license_key=...&domain=...&version=...
+     * API v1: Kompatibel dengan SekolahSite SystemUpdateController::check() & update()
+     * GET /api/v1/check?license_key=...&domain=...&version=...&require_module=...&require_theme=...
      */
     public static function apiLicenseCheck(): void
     {
         $licenseKey = (string) ($_GET['license_key'] ?? '');
         $domain = (string) ($_GET['domain'] ?? '');
         $version = (string) ($_GET['version'] ?? '1.0.0');
+        $requireModule = isset($_GET['require_module']) ? (string) $_GET['require_module'] : null;
+        $requireTheme = isset($_GET['require_theme']) ? (string) $_GET['require_theme'] : null;
 
         if (trim($licenseKey) === '') {
-            Helpers::json(['valid' => false, 'message' => 'Parameter license_key wajib diisi.'], 400);
+            Helpers::json([
+                'valid' => false,
+                'authorized' => false,
+                'code' => 'MISSING_KEY',
+                'message' => 'Parameter license_key wajib diisi.',
+            ], 400);
         }
 
-        $result = OrderService::checkLicenseApi($licenseKey, $domain, $version);
+        $result = OrderService::checkLicenseApi($licenseKey, $domain, $version, $requireModule, $requireTheme);
         Helpers::json($result, 200);
     }
 
     /**
-     * API v1: Unduh paket update .zip berlisensi langsung dari SekolahSite
-     * GET /api/v1/download?license_key=...&module=core&sig=...
+     * API v1: Unduh paket update / add-on / tema .zip berlisensi langsung dari SekolahSite (1-Klik)
+     * GET /api/v1/download?license_key=...&module=...&domain=...&sig=...
      */
     public static function apiLicenseDownload(): void
     {
         $licenseKey = strtoupper(trim((string) ($_GET['license_key'] ?? '')));
-        $moduleKey = trim((string) ($_GET['module'] ?? 'core'));
+        $moduleKey = strtolower(trim((string) ($_GET['module'] ?? '')));
+        $reqDomain = OrderService::normalizeDomain((string) ($_GET['domain'] ?? ''));
         $sig = (string) ($_GET['sig'] ?? '');
+
+        if ($licenseKey === '' || $moduleKey === '') {
+            http_response_code(400);
+            exit('Parameter license_key dan module wajib diisi.');
+        }
 
         $pdo = Database::pdo();
         $stmt = $pdo->prepare("SELECT * FROM licenses WHERE license_key = ? AND status = 'ACTIVE' LIMIT 1");
@@ -317,34 +330,53 @@ class StorefrontController
 
         if (!$lic) {
             http_response_code(403);
-            exit('Lisensi tidak valid.');
+            exit('Lisensi tidak valid atau sedang dinonaktifkan.');
         }
 
-        $expected = hash_hmac('sha256', $lic['license_key'] . '|' . $moduleKey, $lic['created_at']);
-        if (!hash_equals($expected, $sig)) {
+        $boundDomain = OrderService::normalizeDomain((string) ($lic['domain'] ?? ''));
+        if ($boundDomain !== '' && $reqDomain !== '' && !OrderService::isLocalHost($reqDomain) && $boundDomain !== $reqDomain) {
             http_response_code(403);
-            exit('Signature unduhan tidak valid.');
+            exit("Lisensi terikat ke domain {$boundDomain}, tidak dapat diunduh untuk {$reqDomain}.");
         }
 
-        $owned = json_decode((string) $lic['modules_json'], true) ?: [];
-        if ($moduleKey !== 'core' && !in_array($moduleKey, $owned, true)) {
+        // Validasi HMAC signature (mendukung format baru dengan domain maupun format lama)
+        $expectedNew = OrderService::makeDownloadSignature($lic, $moduleKey, $boundDomain);
+        $expectedLegacy = hash_hmac('sha256', $lic['license_key'] . '|' . $moduleKey, (string) $lic['created_at']);
+        if (!hash_equals($expectedNew, $sig) && !hash_equals($expectedLegacy, $sig)) {
             http_response_code(403);
-            exit('Modul belum terdaftar pada lisensi ini.');
+            exit('Signature unduhan tidak valid atau sudah kadaluarsa. Silakan klik Cek Lisensi ulang.');
+        }
+
+        if (!OrderService::canDownloadModule($lic, $moduleKey)) {
+            http_response_code(403);
+            exit('Modul atau tema ini belum terdaftar pada License Key Anda.');
         }
 
         $module = ModuleService::findByKey($moduleKey);
-        $path = $module ? ModuleService::zipPath($module) : null;
-        if (!$module || !$path) {
+        if (!$module) {
             http_response_code(404);
-            exit('Paket ZIP tidak tersedia.');
+            exit('Paket modul tidak ditemukan di katalog.');
         }
 
-        $downloadName = $module['zip_original_name'] ?: ('opkit-' . $moduleKey . '-v' . $module['version'] . '.zip');
-        header('Content-Type: application/zip');
-        header('Content-Disposition: attachment; filename="' . basename($downloadName) . '"');
-        header('Content-Length: ' . filesize($path));
-        readfile($path);
-        exit;
+        $path = ModuleService::zipPath($module);
+        if ($path) {
+            ModuleService::incrementDownload($module['id']);
+            $downloadName = $module['zip_original_name'] ?: ($module['recommended_zip'] ?: ('opkit-' . $moduleKey . '-v' . $module['version'] . '.zip'));
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="' . basename($downloadName) . '"');
+            header('Content-Length: ' . filesize($path));
+            header('Cache-Control: no-store, no-cache, must-revalidate');
+            readfile($path);
+            exit;
+        }
+
+        if (!empty($module['external_download_url']) && preg_match('#^https?://#i', $module['external_download_url'])) {
+            ModuleService::incrementDownload($module['id']);
+            Helpers::redirect($module['external_download_url']);
+        }
+
+        http_response_code(404);
+        exit('File paket ZIP belum diunggah oleh admin.');
     }
 
     /**

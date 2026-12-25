@@ -34,8 +34,8 @@ use OpKit\Helpers;
                 <?php foreach ($modules as $m): ?>
                     <?php
                     $catLabel = match ($m['category']) {
-                        'free' => 'Edisi Gratis',
-                        'core' => 'Pro Dasar',
+                        'free' => 'Paket Gratis',
+                        'core' => 'Legacy / Bundel',
                         'theme' => 'Tema Premium',
                         default => 'Add-on',
                     };
@@ -99,7 +99,7 @@ use OpKit\Helpers;
                         <td>
                             <div class="action-row">
                                 <a href="/admin/modules/<?= (int) $m['id'] ?>/edit" class="btn btn-outline btn-xs">Edit / Upload .zip</a>
-                                <?php if (!in_array($m['category'], ['core', 'free'], true)): ?>
+                                <?php if ($m['category'] !== 'free'): ?>
                                     <form method="POST" action="/admin/modules/<?= (int) $m['id'] ?>/delete" onsubmit="return confirm('Hapus modul ini dari katalog?');">
                                         <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">
                                         <button type="submit" class="btn btn-danger-soft btn-xs">Hapus</button>

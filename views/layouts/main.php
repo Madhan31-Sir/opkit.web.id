@@ -21,7 +21,7 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= Helpers::e($pageTitle ?? ($brandName . ' — ' . $brandDomain)) ?></title>
-    <meta name="description" content="Website & Sistem Informasi Sekolah / Madrasah All-in-One berbasis Laravel 12. Beli putus, Web Installer mudah, modular add-on Persuratan, Roster, Raport RDM, & Kiosk TV.">
+    <meta name="description" content="Website & Sistem Informasi Sekolah / Madrasah Modular berbasis Laravel 12. Mulai dari Paket Gratis (Berita, Prestasi, Pengaturan & Tema Default), tambah Add-on Siswa/Guru+RDM, Kartu Identitas, Studio Pas Foto AI, Buku Induk, Persuratan, & Roster dengan License Key resmi.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -47,7 +47,7 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
         </button>
 
         <nav class="nav-links" data-nav-menu>
-            <a href="/#edisi-gratis">Edisi Gratis</a>
+            <a href="/#edisi-gratis">Paket Gratis</a>
             <a href="/#tema-premium">Tema Premium</a>
             <a href="/#modul-addon">Add-on</a>
             <a href="/#harga">Harga</a>
@@ -110,10 +110,10 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
         <div class="footer-col">
             <h4>Produk</h4>
             <ul>
-                <li><a href="/download-gratis">Unduh Edisi Gratis (Rp 0)</a></li>
-                <li><a href="/#edisi-gratis">Upgrade Pro Dasar (1-Klik)</a></li>
+                <li><a href="/download-gratis">Unduh Paket Gratis (Rp 0)</a></li>
                 <li><a href="/#tema-premium">Tema Premium (Bundel &amp; Satuan)</a></li>
-                <li><a href="/#modul-addon">Katalog Modul Add-on</a></li>
+                <li><a href="/#modul-addon">Katalog 7 Modul Add-on</a></li>
+                <li><a href="/#harga">Kalkulator Paket Modular</a></li>
             </ul>
         </div>
 
@@ -158,7 +158,7 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
             <div class="wa-quick-list">
                 <a target="_blank" rel="noopener" href="<?= Helpers::e(Helpers::whatsappUrl($waPhone, 'Halo Admin OpKit, saya ingin minta akses Demo Website Sekolah/Madrasah (opkit.web.id).')) ?>">Minta Link &amp; Akun Demo</a>
                 <a target="_blank" rel="noopener" href="<?= Helpers::e(Helpers::whatsappUrl($waPhone, 'Halo Admin OpKit, saya ingin konsultasi Paket Dasar Beli Putus + Modul Add-on untuk sekolah kami.')) ?>">Konsultasi Paket &amp; Add-on</a>
-                <a target="_blank" rel="noopener" href="<?= Helpers::e(Helpers::whatsappUrl($waPhone, 'Halo Admin OpKit, sekolah kami memakai RDM. Bagaimana cara integrasi Raport & Data Siswa RDM?')) ?>">Tanya Integrasi RDM</a>
+                <a target="_blank" rel="noopener" href="<?= Helpers::e(Helpers::whatsappUrl($waPhone, 'Halo Admin OpKit, sekolah kami memakai RDM. Bagaimana cara integrasi Siswa & Buku Induk RDM?')) ?>">Tanya Integrasi RDM</a>
                 <a target="_blank" rel="noopener" href="<?= Helpers::e(Helpers::whatsappUrl($waPhone, 'Halo Admin OpKit, saya butuh bantuan pemasangan di hosting cPanel / Domainesia.')) ?>">Bantuan Hosting cPanel</a>
             </div>
         </div>

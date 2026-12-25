@@ -330,6 +330,8 @@ class Database
             ");
 
             foreach ($cfg['seed_modules'] as $m) {
+                $recZip = basename(trim((string) ($m['recommended_zip'] ?? '')));
+                $hasBundledZip = $recZip !== '' && is_file($packagesDir . '/' . $recZip);
                 $stmt->execute([
                     $m['module_key'],
                     $m['slug'],
@@ -345,10 +347,10 @@ class Database
                     $m['description'],
                     json_encode($m['features'], JSON_UNESCAPED_UNICODE),
                     $m['changelog'],
-                    null,
-                    null,
-                    null,
-                    null,
+                    $hasBundledZip ? $recZip : null,
+                    $hasBundledZip ? $recZip : null,
+                    $hasBundledZip ? (int) filesize($packagesDir . '/' . $recZip) : null,
+                    $hasBundledZip ? $now : null,
                     $m['recommended_zip'] ?? null,
                     $m['sort_order'],
                     $m['is_active'],

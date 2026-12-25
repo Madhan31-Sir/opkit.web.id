@@ -244,7 +244,7 @@ class OrderService
 
         try {
             $purchasedKeys = array_values(array_unique(array_map(fn($i) => $i['module_key'], $order['items'])));
-            $addonKeys = array_values(array_filter($purchasedKeys, fn($k) => $k !== 'core'));
+            $addonKeys = array_values(array_filter($purchasedKeys, fn($k) => !in_array($k, ['free_edition', 'core'], true)));
 
             $licenseKey = null;
 
@@ -348,11 +348,201 @@ class OrderService
         $stmt->execute([date('Y-m-d H:i:s'), $id]);
     }
 
-    /**
-     * Endpoint kompatibel langsung dengan SekolahSite SystemUpdateController (/api/v1/check)
-     */
-    public static function checkLicenseApi(string $licenseKey, string $domain, string $currentVersion): array
+    public static function resetLicenseDomain(int $id): void
     {
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare('UPDATE licenses SET domain = NULL, updated_at = ? WHERE id = ?');
+        $stmt->execute([date('Y-m-d H:i:s'), $id]);
+    }
+
+    public static function updateLicenseModules(int $id, array $moduleKeys, ?string $domain = null): void
+    {
+        $cleanKeys = array_values(array_unique(array_filter(
+            array_map(fn($k) => strtolower(trim((string) $k)), $moduleKeys),
+            fn($k) => $k !== '' && !in_array($k, ['free_edition', 'core'], true)
+        )));
+
+        $pdo = Database::pdo();
+        $now = date('Y-m-d H:i:s');
+        if ($domain !== null) {
+            $normDom = self::normalizeDomain($domain);
+            $stmt = $pdo->prepare('UPDATE licenses SET modules_json = ?, domain = ?, updated_at = ? WHERE id = ?');
+            $stmt->execute([json_encode($cleanKeys), $normDom !== '' ? $normDom : null, $now, $id]);
+        } else {
+            $stmt = $pdo->prepare('UPDATE licenses SET modules_json = ?, updated_at = ? WHERE id = ?');
+            $stmt->execute([json_encode($cleanKeys), $now, $id]);
+        }
+    }
+
+    public static function createManualLicense(array $data): array
+    {
+        $schoolName = trim((string) ($data['school_name'] ?? ''));
+        $customerName = trim((string) ($data['customer_name'] ?? '')) ?: $schoolName;
+        $email = trim((string) ($data['customer_email'] ?? '')) ?: 'manual@opkit.web.id';
+        $whatsapp = trim((string) ($data['customer_whatsapp'] ?? '')) ?: '-';
+        $domain = self::normalizeDomain((string) ($data['domain'] ?? ''));
+        $moduleKeys = $data['modules'] ?? [];
+        if (is_string($moduleKeys)) {
+            $moduleKeys = array_filter(explode(',', $moduleKeys));
+        }
+
+        if ($schoolName === '') {
+            throw new RuntimeException('Nama sekolah/madrasah wajib diisi.');
+        }
+
+        $cleanKeys = array_values(array_unique(array_filter(
+            array_map(fn($k) => strtolower(trim((string) $k)), (array) $moduleKeys),
+            fn($k) => $k !== '' && !in_array($k, ['free_edition', 'core'], true)
+        )));
+
+        if (empty($cleanKeys)) {
+            throw new RuntimeException('Pilih minimal 1 modul add-on atau tema premium untuk lisensi ini.');
+        }
+
+        $licenseKey = self::generateLicenseKey();
+        $now = date('Y-m-d H:i:s');
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare("
+            INSERT INTO licenses (
+                customer_id, license_key, school_name, customer_name, customer_email, customer_whatsapp,
+                domain, modules_json, status, created_at, updated_at
+            ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)
+        ");
+        $stmt->execute([
+            $licenseKey,
+            $schoolName,
+            $customerName,
+            $email,
+            $whatsapp,
+            $domain !== '' ? $domain : null,
+            json_encode($cleanKeys),
+            $now,
+            $now,
+        ]);
+
+        return [
+            'id' => (int) $pdo->lastInsertId(),
+            'license_key' => $licenseKey,
+            'school_name' => $schoolName,
+            'domain' => $domain,
+            'modules' => $cleanKeys,
+        ];
+    }
+
+    /**
+     * Pisahkan key produk pada `licenses.modules_json` menjadi daftar key modul SekolahSite (`modules`)
+     * dan daftar key tema publik (`themes`), lengkap dengan ekspansi bundel tema & alias lama.
+     *
+     * @return array{modules:list<string>, themes:list<string>, raw:list<string>}
+     */
+    public static function resolveLicenseEntitlements(array $rawKeys): array
+    {
+        $modules = [];
+        $themes = [];
+        $cleanRaw = [];
+
+        foreach ($rawKeys as $rawKey) {
+            $k = strtolower(trim((string) $rawKey));
+            if ($k === '' || in_array($k, ['free_edition', 'core'], true)) {
+                continue;
+            }
+            $cleanRaw[] = $k;
+
+            if ($k === 'tema_premium') {
+                $themes[] = 'klasik';
+                $themes[] = 'minimalis';
+                $themes[] = 'futuristik';
+                continue;
+            }
+            if ($k === 'tema_klasik') {
+                $themes[] = 'klasik';
+                continue;
+            }
+            if ($k === 'tema_minimalis') {
+                $themes[] = 'minimalis';
+                continue;
+            }
+            if ($k === 'tema_futuristik') {
+                $themes[] = 'futuristik';
+                continue;
+            }
+            if (str_starts_with($k, 'tema_')) {
+                $themes[] = substr($k, 5);
+                continue;
+            }
+
+            // Alias kompatibilitas mundur
+            if ($k === 'siswa' || $k === 'guru') {
+                $modules[] = 'siswa_guru';
+                continue;
+            }
+            if ($k === 'upgrade_pro') {
+                $modules[] = 'siswa_guru';
+                $modules[] = 'akun';
+                continue;
+            }
+
+            $modules[] = $k;
+        }
+
+        return [
+            'modules' => array_values(array_unique($modules)),
+            'themes' => array_values(array_unique($themes)),
+            'raw' => array_values(array_unique($cleanRaw)),
+        ];
+    }
+
+    /**
+     * Cek apakah suatu lisensi berhak mengunduh paket ZIP dengan module_key tertentu.
+     */
+    public static function canDownloadModule(array $licenseRow, string $moduleKey): bool
+    {
+        $k = strtolower(trim($moduleKey));
+        if ($k === 'free_edition') {
+            return true;
+        }
+
+        $ownedRaw = json_decode((string) ($licenseRow['modules_json'] ?? '[]'), true);
+        if (!is_array($ownedRaw)) {
+            return false;
+        }
+        $ent = self::resolveLicenseEntitlements($ownedRaw);
+
+        if (in_array($k, $ent['raw'], true) || in_array($k, $ent['modules'], true)) {
+            return true;
+        }
+
+        if (str_starts_with($k, 'tema_')) {
+            $themeSlug = substr($k, 5);
+            if ($themeSlug === 'premium') {
+                return count(array_intersect(['klasik', 'minimalis', 'futuristik'], $ent['themes'])) === 3;
+            }
+            return in_array($themeSlug, $ent['themes'], true);
+        }
+
+        return false;
+    }
+
+    public static function makeDownloadSignature(array $licenseRow, string $moduleKey, string $boundDomain = ''): string
+    {
+        $payload = strtoupper((string) $licenseRow['license_key']) . '|' . strtolower(trim($moduleKey)) . '|' . self::normalizeDomain($boundDomain);
+        return hash_hmac('sha256', $payload, (string) $licenseRow['created_at']);
+    }
+
+    /**
+     * Endpoint terproteksi kompatibel langsung dengan SekolahSite SystemUpdateController (/api/v1/check)
+     * - Wajib aktif (ACTIVE)
+     * - 1 License Key = 1 Domain produksi (auto-bind pada aktivasi pertama; localhost/127.0.0.1 diizinkan tanpa mengunci slot domain)
+     * - Mendukung parameter opsional require_module & require_theme untuk verifikasi hak pasang ZIP sebelum ekstraksi
+     * - Mengembalikan catalog URL 1-klik bertanda tangan HMAC untuk setiap modul & tema yang dimiliki lisensi
+     */
+    public static function checkLicenseApi(
+        string $licenseKey,
+        string $domain,
+        string $currentVersion,
+        ?string $requireModule = null,
+        ?string $requireTheme = null
+    ): array {
         $pdo = Database::pdo();
         $stmt = $pdo->prepare('SELECT * FROM licenses WHERE license_key = ? LIMIT 1');
         $stmt->execute([strtoupper(trim($licenseKey))]);
@@ -361,74 +551,192 @@ class OrderService
         if (!$lic) {
             return [
                 'valid' => false,
-                'message' => 'License Key tidak ditemukan di server Operator Kit (opkit.web.id).',
+                'authorized' => false,
+                'code' => 'NOT_FOUND',
+                'message' => 'License Key tidak ditemukan di server resmi Operator Kit (opkit.web.id).',
+                'school_name' => '',
+                'licensed_domain' => '',
                 'latest_version' => $currentVersion,
+                'sync_modules' => true,
                 'modules' => [],
+                'themes' => [],
                 'changelog' => [],
                 'download_url' => '',
+                'catalog' => [],
             ];
         }
 
         if ($lic['status'] !== 'ACTIVE') {
             return [
                 'valid' => false,
-                'message' => 'Lisensi saat ini sedang dinonaktifkan. Hubungi WhatsApp support opkit.web.id.',
+                'authorized' => false,
+                'code' => 'SUSPENDED',
+                'message' => 'Lisensi ini sedang dinonaktifkan (SUSPENDED). Hubungi WhatsApp support opkit.web.id.',
+                'school_name' => (string) ($lic['school_name'] ?? ''),
+                'licensed_domain' => self::normalizeDomain((string) ($lic['domain'] ?? '')),
                 'latest_version' => $currentVersion,
+                'sync_modules' => true,
                 'modules' => [],
+                'themes' => [],
                 'changelog' => [],
                 'download_url' => '',
+                'catalog' => [],
             ];
         }
 
         $cleanDomain = self::normalizeDomain($domain);
         $boundDomain = self::normalizeDomain((string) ($lic['domain'] ?? ''));
+        $isLocal = self::isLocalHost($cleanDomain);
+        $now = date('Y-m-d H:i:s');
 
-        // Auto-bind domain pada pengecekan pertama jika belum diisi
-        if ($boundDomain === '' && $cleanDomain !== '' && $cleanDomain !== 'localhost' && $cleanDomain !== '127.0.0.1') {
+        // Auto-bind domain produksi pada pengecekan pertama jika belum terikat
+        if ($boundDomain === '' && $cleanDomain !== '' && !$isLocal) {
             $upd = $pdo->prepare('UPDATE licenses SET domain = ?, last_checked_at = ?, updated_at = ? WHERE id = ?');
-            $upd->execute([$cleanDomain, date('Y-m-d H:i:s'), date('Y-m-d H:i:s'), $lic['id']]);
+            $upd->execute([$cleanDomain, $now, $now, $lic['id']]);
             $boundDomain = $cleanDomain;
         } else {
             $upd = $pdo->prepare('UPDATE licenses SET last_checked_at = ? WHERE id = ?');
-            $upd->execute([date('Y-m-d H:i:s'), $lic['id']]);
+            $upd->execute([$now, $lic['id']]);
         }
 
-        if ($boundDomain !== '' && $cleanDomain !== '' && $cleanDomain !== 'localhost' && $cleanDomain !== '127.0.0.1' && $boundDomain !== $cleanDomain) {
+        // Tolak jika diakses dari domain produksi berbeda
+        if ($boundDomain !== '' && $cleanDomain !== '' && !$isLocal && $boundDomain !== $cleanDomain) {
             return [
                 'valid' => false,
-                'message' => "Lisensi terdaftar untuk domain {$boundDomain}, bukan {$cleanDomain}. Hubungi admin untuk pindah domain.",
+                'authorized' => false,
+                'code' => 'DOMAIN_MISMATCH',
+                'message' => "Lisensi ini terdaftar untuk domain {$boundDomain}, bukan {$cleanDomain}. Satu License Key hanya berlaku untuk 1 domain sekolah. Hubungi admin opkit.web.id jika ingin pindah domain.",
+                'school_name' => (string) ($lic['school_name'] ?? ''),
+                'licensed_domain' => $boundDomain,
                 'latest_version' => $currentVersion,
+                'sync_modules' => true,
                 'modules' => [],
+                'themes' => [],
                 'changelog' => [],
                 'download_url' => '',
+                'catalog' => [],
             ];
         }
 
-        $modules = json_decode((string) ($lic['modules_json'] ?? '[]'), true);
-        if (!is_array($modules)) {
-            $modules = [];
+        $rawOwned = json_decode((string) ($lic['modules_json'] ?? '[]'), true);
+        if (!is_array($rawOwned)) {
+            $rawOwned = [];
+        }
+        $ent = self::resolveLicenseEntitlements($rawOwned);
+
+        // Cek apakah permintaan instalasi modul tertentu diizinkan untuk lisensi ini
+        $authorized = true;
+        $code = 'OK';
+        $message = 'Lisensi aktif untuk ' . $lic['school_name'] . ($boundDomain !== '' ? " ({$boundDomain})" : ' (siap diikat ke domain produksi)');
+
+        if ($requireModule !== null && trim($requireModule) !== '') {
+            $reqMods = array_values(array_filter(array_map(
+                fn($m) => strtolower(trim($m)),
+                explode(',', $requireModule)
+            )));
+            $missingMods = [];
+            foreach ($reqMods as $rm) {
+                $normRm = ($rm === 'siswa' || $rm === 'guru') ? 'siswa_guru' : $rm;
+                if (!in_array($normRm, $ent['modules'], true)) {
+                    $modInfo = ModuleService::findByKey($normRm);
+                    $missingMods[] = $modInfo ? ($modInfo['short_name'] . " ({$normRm})") : $normRm;
+                }
+            }
+            if (!empty($missingMods)) {
+                $authorized = false;
+                $code = 'MODULE_NOT_LICENSED';
+                $message = 'Lisensi Anda belum mencakup modul: ' . implode(', ', $missingMods) . '. Silakan beli modul tersebut di opkit.web.id menggunakan License Key yang sama.';
+            }
         }
 
-        $coreModule = ModuleService::findByKey('core');
-        $latestVersion = $coreModule['version'] ?? SettingsService::get('app_latest_version', '1.0.0');
+        if ($authorized && $requireTheme !== null && trim($requireTheme) !== '') {
+            $reqThemes = array_values(array_filter(array_map(
+                fn($t) => strtolower(trim($t)),
+                explode(',', $requireTheme)
+            ), fn($t) => $t !== '' && $t !== 'modern'));
+            $missingThemes = [];
+            foreach ($reqThemes as $rt) {
+                $cleanT = str_starts_with($rt, 'tema_') ? substr($rt, 5) : $rt;
+                if (!in_array($cleanT, $ent['themes'], true)) {
+                    $missingThemes[] = $cleanT;
+                }
+            }
+            if (!empty($missingThemes)) {
+                $authorized = false;
+                $code = 'THEME_NOT_LICENSED';
+                $message = 'Lisensi Anda belum mencakup tema premium: ' . implode(', ', $missingThemes) . '. Silakan beli tema tersebut di opkit.web.id menggunakan License Key yang sama.';
+            }
+        }
+
+        // Ambil info versi terbaru dari Paket Gratis utama (atau fallback settings)
+        $basePackage = ModuleService::findByKey('free_edition') ?: ModuleService::findByKey('core');
+        $latestVersion = $basePackage['version'] ?? SettingsService::get('app_latest_version', '1.0.0');
         $changelog = [];
-        if (!empty($coreModule['changelog'])) {
-            $changelog = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $coreModule['changelog']) ?: [])));
+        if (!empty($basePackage['changelog'])) {
+            $changelog = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $basePackage['changelog']) ?: [])));
         }
 
         $downloadUrl = '';
-        if ($coreModule && $coreModule['has_zip']) {
-            $sig = hash_hmac('sha256', $lic['license_key'] . '|core', $lic['created_at']);
-            $downloadUrl = Helpers::baseUrl('/api/v1/download?license_key=' . rawurlencode($lic['license_key']) . '&module=core&sig=' . $sig);
+        if ($basePackage && $basePackage['is_downloadable'] && version_compare($latestVersion, $currentVersion, '>')) {
+            $sig = self::makeDownloadSignature($lic, $basePackage['module_key'], $boundDomain);
+            $downloadUrl = Helpers::baseUrl(
+                '/api/v1/download?license_key=' . rawurlencode($lic['license_key'])
+                . '&module=' . rawurlencode($basePackage['module_key'])
+                . '&domain=' . rawurlencode($boundDomain)
+                . '&sig=' . $sig
+            );
+        }
+
+        // Bangun katalog paket 1-klik yang dimiliki lisensi ini
+        $catalog = [];
+        $addedCatalogKeys = [];
+        $catalogCandidates = $ent['raw'];
+        foreach ($ent['modules'] as $mk) {
+            if (!in_array($mk, $catalogCandidates, true)) {
+                $catalogCandidates[] = $mk;
+            }
+        }
+
+        foreach ($catalogCandidates as $ck) {
+            if (isset($addedCatalogKeys[$ck])) {
+                continue;
+            }
+            $mod = ModuleService::findByKey($ck);
+            if (!$mod || !$mod['is_downloadable']) {
+                continue;
+            }
+            $addedCatalogKeys[$ck] = true;
+            $sig = self::makeDownloadSignature($lic, $mod['module_key'], $boundDomain);
+            $catalog[] = [
+                'module_key' => $mod['module_key'],
+                'name' => $mod['short_name'] ?: $mod['name'],
+                'category' => $mod['category'] === 'theme' ? 'Tema Premium' : 'Modul Add-on',
+                'version' => $mod['version'],
+                'filename' => $mod['zip_original_name'] ?: ($mod['recommended_zip'] ?: ($mod['module_key'] . '.zip')),
+                'size' => $mod['zip_size'] ? Helpers::formatBytes((int) $mod['zip_size']) : '',
+                'download_url' => Helpers::baseUrl(
+                    '/api/v1/download?license_key=' . rawurlencode($lic['license_key'])
+                    . '&module=' . rawurlencode($mod['module_key'])
+                    . '&domain=' . rawurlencode($boundDomain)
+                    . '&sig=' . $sig
+                ),
+            ];
         }
 
         return [
             'valid' => true,
-            'message' => 'Lisensi aktif untuk ' . $lic['school_name'] . ($boundDomain ? " ({$boundDomain})" : ''),
+            'authorized' => $authorized,
+            'code' => $code,
+            'message' => $message,
+            'school_name' => (string) ($lic['school_name'] ?? ''),
+            'licensed_domain' => $boundDomain,
             'latest_version' => $latestVersion,
-            'modules' => array_values($modules),
+            'sync_modules' => true,
+            'modules' => $ent['modules'],
+            'themes' => $ent['themes'],
             'changelog' => $changelog,
             'download_url' => $downloadUrl,
+            'catalog' => $catalog,
         ];
     }
 
@@ -466,13 +774,23 @@ class OrderService
         return 'OPKIT-' . implode('-', $parts);
     }
 
-    private static function normalizeDomain(string $domain): string
+    public static function normalizeDomain(string $domain): string
     {
         $domain = strtolower(trim($domain));
         $domain = preg_replace('#^https?://#', '', $domain);
         $domain = explode('/', (string) $domain)[0];
         $domain = explode(':', $domain)[0];
         return preg_replace('/^www\./', '', $domain);
+    }
+
+    public static function isLocalHost(string $domain): bool
+    {
+        $d = self::normalizeDomain($domain);
+        if ($d === '' || in_array($d, ['localhost', '127.0.0.1', '::1'], true)) {
+            return true;
+        }
+
+        return str_ends_with($d, '.localhost') || str_ends_with($d, '.local') || str_ends_with($d, '.test');
     }
 
     private static function hydrateOrder(array $order): array

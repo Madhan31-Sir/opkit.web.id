@@ -12,11 +12,17 @@ use ZipArchive;
 class ModuleService
 {
     public const CATEGORIES = [
-        'free' => 'Edisi Gratis (Rp 0)',
-        'core' => 'Paket Pro / Upgrade Pro',
+        'free' => 'Paket Gratis (Rp 0)',
         'theme' => 'Tema Premium',
         'addon' => 'Modul Add-on',
+        'core' => 'Paket Bundel / Legacy',
     ];
+
+    /**
+     * Key produk lawas yang sudah digantikan struktur Paket Gratis + 7 Add-on Modular.
+     * Saat syncDefaultCatalog dijalankan, item ini dinonaktifkan (tidak dihapus agar riwayat order tetap aman).
+     */
+    public const OBSOLETE_KEYS = ['upgrade_pro', 'core', 'raport_rdm', 'tugas'];
 
     public static function packagesDir(): string
     {
@@ -72,17 +78,21 @@ class ModuleService
     }
 
     /**
-     * Menambahkan item katalog default baru (Edisi Gratis, Upgrade Pro, Tema Premium, dll.)
-     * ke database existing tanpa menimpa modul yang sudah ada.
+     * Sinkronisasi katalog default terbaru (Paket Gratis, Tema Premium, & 7 Add-on Modular)
+     * ke database existing, sekaligus menonaktifkan key lawas tanpa menghapus riwayat pesanan.
+     *
+     * @return array{added:int, updated:int, deactivated:int}
      */
-    public static function syncDefaultCatalog(): int
+    public static function syncDefaultCatalog(): array
     {
         $cfg = Database::config();
         $pdo = Database::pdo();
         $now = date('Y-m-d H:i:s');
         $added = 0;
+        $updated = 0;
+        $deactivated = 0;
 
-        $check = $pdo->prepare('SELECT id FROM modules WHERE module_key = ? LIMIT 1');
+        $check = $pdo->prepare('SELECT id, recommended_zip, zip_filename FROM modules WHERE module_key = ? LIMIT 1');
         $ins = $pdo->prepare("
             INSERT INTO modules (
                 module_key, slug, name, short_name, category, badge, icon,
@@ -97,11 +107,32 @@ class ModuleService
 
         foreach (($cfg['seed_modules'] ?? []) as $m) {
             $check->execute([$m['module_key']]);
-            if ($check->fetch()) {
-                // Pastikan recommended_zip terisi bila sebelumnya kosong
-                if (!empty($m['recommended_zip'])) {
-                    $u = $pdo->prepare("UPDATE modules SET recommended_zip = COALESCE(NULLIF(recommended_zip, ''), ?) WHERE module_key = ?");
-                    $u->execute([$m['recommended_zip'], $m['module_key']]);
+            $existing = $check->fetch();
+            if ($existing) {
+                // Perbarui metadata Paket Gratis & recommended_zip jika kosong
+                if ($m['module_key'] === 'free_edition') {
+                    $u = $pdo->prepare("
+                        UPDATE modules
+                        SET name = ?, short_name = ?, badge = ?, summary = ?, description = ?,
+                            features_json = ?, changelog = ?, recommended_zip = ?, is_active = 1, updated_at = ?
+                        WHERE id = ?
+                    ");
+                    $u->execute([
+                        $m['name'],
+                        $m['short_name'],
+                        $m['badge'],
+                        $m['summary'],
+                        $m['description'],
+                        json_encode($m['features'], JSON_UNESCAPED_UNICODE),
+                        $m['changelog'],
+                        $m['recommended_zip'] ?? 'paket-gratis-v1.0.0.zip',
+                        $now,
+                        $existing['id'],
+                    ]);
+                    $updated++;
+                } elseif (!empty($m['recommended_zip'])) {
+                    $u = $pdo->prepare("UPDATE modules SET recommended_zip = COALESCE(NULLIF(recommended_zip, ''), ?), sort_order = ?, updated_at = ? WHERE id = ?");
+                    $u->execute([$m['recommended_zip'], $m['sort_order'], $now, $existing['id']]);
                 }
                 continue;
             }
@@ -130,7 +161,37 @@ class ModuleService
             $added++;
         }
 
-        return $added;
+        // Nonaktifkan item katalog lawas (upgrade_pro, core, raport_rdm, tugas) agar tidak tampil di etalase
+        if (!empty(self::OBSOLETE_KEYS)) {
+            $ph = implode(',', array_fill(0, count(self::OBSOLETE_KEYS), '?'));
+            $stmtDeact = $pdo->prepare("UPDATE modules SET is_active = 0, updated_at = ? WHERE module_key IN ({$ph}) AND is_active = 1");
+            $stmtDeact->execute(array_merge([$now], self::OBSOLETE_KEYS));
+            $deactivated = $stmtDeact->rowCount();
+        }
+
+        // Otomatis tautkan file ZIP yang sudah tersedia di storage/packages/ sesuai recommended_zip
+        $pkgDir = self::packagesDir();
+        $rows = $pdo->query('SELECT id, recommended_zip, zip_filename FROM modules WHERE is_active = 1')->fetchAll();
+        $updZip = $pdo->prepare('UPDATE modules SET zip_filename = ?, zip_original_name = ?, zip_size = ?, zip_uploaded_at = ?, updated_at = ? WHERE id = ?');
+        foreach ($rows as $row) {
+            $recZip = basename(trim((string) ($row['recommended_zip'] ?? '')));
+            if ($recZip === '') {
+                continue;
+            }
+            $existingFile = trim((string) ($row['zip_filename'] ?? ''));
+            $existingExists = $existingFile !== '' && is_file($pkgDir . '/' . basename($existingFile));
+            $candidatePath = $pkgDir . '/' . $recZip;
+            if (!$existingExists && is_file($candidatePath)) {
+                $updZip->execute([$recZip, $recZip, (int) filesize($candidatePath), $now, $now, (int) $row['id']]);
+                $updated++;
+            }
+        }
+
+        return [
+            'added' => $added,
+            'updated' => $updated,
+            'deactivated' => $deactivated,
+        ];
     }
 
     public static function findByKey(string $moduleKey): ?array
@@ -258,7 +319,7 @@ class ModuleService
             ]);
         }
 
-        if ($category === 'core') {
+        if ($category === 'free' || $category === 'core') {
             SettingsService::setMany(['app_latest_version' => $version]);
         }
 
@@ -355,7 +416,7 @@ class ModuleService
             $id,
         ]);
 
-        if ($category === 'core') {
+        if ($category === 'free' || $category === 'core') {
             SettingsService::setMany(['app_latest_version' => $version]);
         }
 
@@ -375,8 +436,8 @@ class ModuleService
         if (!$existing) {
             return;
         }
-        if ($existing['category'] === 'core') {
-            throw new RuntimeException('Paket Dasar utama tidak dapat dihapus. Anda dapat mengedit detail atau menonaktifkannya.');
+        if ($existing['category'] === 'free') {
+            throw new RuntimeException('Paket Gratis utama tidak dapat dihapus. Anda dapat mengedit detail atau memperbarui file ZIP-nya.');
         }
 
         $pdo = Database::pdo();

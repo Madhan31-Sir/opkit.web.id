@@ -58,10 +58,16 @@ use OpKit\Helpers;
                                     <?= !empty($lic['domain']) ? ' &bull; ' . Helpers::e($lic['domain']) : ' &bull; Domain otomatis terikat saat cek lisensi' ?>
                                 </div>
                                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-                                    <span class="badge badge-primary">core</span>
-                                    <?php foreach ($lic['modules'] as $mk): ?>
-                                        <span class="badge badge-soft"><?= Helpers::e($mk) ?></span>
+                                    <?php $ent = \OpKit\Services\OrderService::resolveLicenseEntitlements($lic['modules'] ?? []); ?>
+                                    <?php foreach ($ent['modules'] as $mk): ?>
+                                        <span class="badge badge-primary"><?= Helpers::e($mk) ?></span>
                                     <?php endforeach; ?>
+                                    <?php foreach ($ent['themes'] as $tk): ?>
+                                        <span class="badge badge-soft">tema: <?= Helpers::e($tk) ?></span>
+                                    <?php endforeach; ?>
+                                    <?php if (empty($ent['modules']) && empty($ent['themes'])): ?>
+                                        <span class="badge badge-soft">Aktif</span>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>

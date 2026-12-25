@@ -49,15 +49,14 @@ $waOrderHelp = Helpers::whatsappUrl(
                     </div>
 
                     <div class="license-box">
-                        <div class="license-label">License Key Resmi Sekolah Anda</div>
+                        <div class="license-label">License Key Resmi Sekolah Anda (Terproteksi 1 Domain)</div>
                         <div class="license-code-row">
                             <code id="license-key-code"><?= Helpers::e((string) $order['license_key']) ?></code>
                             <button type="button" class="btn btn-outline btn-sm" data-copy-target="#license-key-code">Salin License Key</button>
                         </div>
                         <small>
-                            Server Lisensi untuk aplikasi SekolahSite:
-                            <code><?= Helpers::e(Helpers::baseUrl()) ?></code>
-                            (Masukkan di menu <strong>Pengaturan &rarr; Lisensi &amp; Update</strong> pada panel admin SekolahSite Anda).
+                            Tempel License Key di atas pada menu <strong>Pengaturan &rarr; Lisensi &amp; Update</strong> di panel admin SekolahSite Anda lalu klik <strong>Simpan &amp; Aktivasi Lisensi</strong>.
+                            Semua add-on &amp; tema di bawah bisa langsung dipasang <strong>1-klik</strong> tanpa perlu upload manual!
                         </small>
                     </div>
 
@@ -97,11 +96,12 @@ $waOrderHelp = Helpers::whatsappUrl(
                     </div>
 
                     <div class="install-guide-box">
-                        <h4>Panduan Cepat Pemasangan</h4>
+                        <h4>Panduan Aktivasi &amp; Pemasangan Terproteksi (1-Klik)</h4>
                         <ol>
-                            <li><strong>Paket Dasar:</strong> Ekstrak file <code>.zip</code> di folder hosting cPanel Anda, lalu buka <code>https://domainsekolah.sch.id/install</code> untuk menjalankan Web Installer otomatis.</li>
-                            <li><strong>Modul Add-on:</strong> Login ke Panel Admin website sekolah Anda &rarr; buka menu <strong>Lisensi &amp; Update</strong> &rarr; masukkan <strong>License Key</strong> &amp; URL Server <code><?= Helpers::e(Helpers::baseUrl()) ?></code>, atau langsung unggah file <code>.zip</code> modul add-on.</li>
-                            <li><strong>Butuh bantuan pasang?</strong> Klik tombol Chat WhatsApp di samping dan sebutkan kode pesanan <code><?= Helpers::e($order['order_code']) ?></code>.</li>
+                            <li><strong>Belum pasang aplikasi dasar?</strong> Unduh terlebih dahulu <a href="/download-gratis">Paket Gratis (Rp 0)</a>, ekstrak di cPanel hosting, dan selesaikan Web Installer (<code>/install</code>).</li>
+                            <li><strong>Aktivasi Lisensi:</strong> Login ke Panel Admin SekolahSite &rarr; buka menu <strong>Lisensi &amp; Update</strong> &rarr; tempel <strong>License Key</strong> <code><?= Helpers::e((string) $order['license_key']) ?></code> &rarr; klik <strong>Simpan &amp; Aktivasi Lisensi</strong>. Domain website Anda akan otomatis terikat ke lisensi ini.</li>
+                            <li><strong>Pasang Add-on / Tema:</strong> Klik tombol <strong>Pasang</strong> langsung di daftar paket berlisensi (1-klik), atau unggah file <code>.zip</code> yang Anda unduh di atas. File <code>.zip</code> hanya dapat dipasang apabila License Key Anda aktif &amp; valid.</li>
+                            <li><strong>Butuh bantuan pasang atau pindah domain?</strong> Klik tombol Chat WhatsApp di samping dengan kode pesanan <code><?= Helpers::e($order['order_code']) ?></code>.</li>
                         </ol>
                     </div>
                 </div>

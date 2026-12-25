@@ -230,8 +230,20 @@ if ($path === '/admin/licenses' && $method === 'GET') {
     AdminController::licensesIndex();
     exit;
 }
+if ($path === '/admin/licenses/create' && $method === 'POST') {
+    AdminController::licenseCreate();
+    exit;
+}
 if (preg_match('#^/admin/licenses/(\d+)/toggle$#', $path, $m) && $method === 'POST') {
     AdminController::licenseToggle((int) $m[1]);
+    exit;
+}
+if (preg_match('#^/admin/licenses/(\d+)/reset-domain$#', $path, $m) && $method === 'POST') {
+    AdminController::licenseResetDomain((int) $m[1]);
+    exit;
+}
+if (preg_match('#^/admin/licenses/(\d+)/modules$#', $path, $m) && $method === 'POST') {
+    AdminController::licenseUpdateModules((int) $m[1]);
     exit;
 }
 if ($path === '/admin/settings' && $method === 'GET') {

@@ -101,10 +101,16 @@ class AdminController
             Helpers::flash('error', 'Token CSRF tidak valid.');
             Helpers::redirect('/admin/modules');
         }
-        $added = ModuleService::syncDefaultCatalog();
-        Helpers::flash('success', $added > 0
-            ? "Berhasil menambahkan {$added} paket baru (Edisi Gratis / Upgrade Pro / Tema Premium / Add-on) ke katalog."
-            : 'Seluruh 11 paket katalog Freemium, Pro, Tema, & Add-on sudah lengkap.');
+        $res = ModuleService::syncDefaultCatalog();
+        Helpers::flash(
+            'success',
+            sprintf(
+                'Sinkronisasi katalog selesai: %d paket baru ditambahkan, %d diperbarui, %d item lawas dinonaktifkan.',
+                $res['added'],
+                $res['updated'],
+                $res['deactivated']
+            )
+        );
         Helpers::redirect('/admin/modules');
     }
 
@@ -262,12 +268,34 @@ class AdminController
     public static function licensesIndex(): void
     {
         Helpers::requireAdmin();
+        $paidModules = array_values(array_filter(
+            ModuleService::all(false),
+            fn($m) => $m['is_active'] && $m['category'] !== 'free' && !in_array($m['module_key'], ModuleService::OBSOLETE_KEYS, true)
+        ));
+
         Helpers::render('admin/licenses', [
             'pageTitle' => 'Manajemen Lisensi Sekolah — Admin OpKit',
             'activeNav' => 'licenses',
             'settings' => SettingsService::all(),
             'licenses' => OrderService::allLicenses(),
+            'paidModules' => $paidModules,
         ], 'layouts/admin');
+    }
+
+    public static function licenseCreate(): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token CSRF tidak valid.');
+            Helpers::redirect('/admin/licenses');
+        }
+        try {
+            $lic = OrderService::createManualLicense($_POST);
+            Helpers::flash('success', 'Lisensi manual berhasil diterbitkan: ' . $lic['license_key'] . ' untuk ' . $lic['school_name'] . '.');
+        } catch (\Throwable $e) {
+            Helpers::flash('error', 'Gagal menerbitkan lisensi: ' . $e->getMessage());
+        }
+        Helpers::redirect('/admin/licenses');
     }
 
     public static function licenseToggle(int $id): void
@@ -276,6 +304,28 @@ class AdminController
         if (Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
             OrderService::toggleLicenseStatus($id);
             Helpers::flash('success', 'Status lisensi berhasil diubah.');
+        }
+        Helpers::redirect('/admin/licenses');
+    }
+
+    public static function licenseResetDomain(int $id): void
+    {
+        Helpers::requireAdmin();
+        if (Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            OrderService::resetLicenseDomain($id);
+            Helpers::flash('success', 'Ikatan domain lisensi berhasil direset. Sekolah dapat mengaktifkan ulang di domain baru.');
+        }
+        Helpers::redirect('/admin/licenses');
+    }
+
+    public static function licenseUpdateModules(int $id): void
+    {
+        Helpers::requireAdmin();
+        if (Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            $mods = is_array($_POST['modules'] ?? null) ? $_POST['modules'] : [];
+            $domain = isset($_POST['domain']) ? (string) $_POST['domain'] : null;
+            OrderService::updateLicenseModules($id, $mods, $domain);
+            Helpers::flash('success', 'Daftar modul & domain lisensi berhasil diperbarui.');
         }
         Helpers::redirect('/admin/licenses');
     }
