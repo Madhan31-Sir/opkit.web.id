@@ -1,0 +1,27 @@
+# Database lokal & file sensitif
+storage/database/*.sqlite
+storage/database/*.sqlite-shm
+storage/database/*.sqlite-wal
+storage/database/*.db
+
+# File paket ZIP produk & log runtime
+storage/packages/*.zip
+storage/logs/*
+!storage/logs/.gitkeep
+
+# Build deploy zip lokal
+dist/
+
+# File kredensial & environment lokal
+.env
+.env.*
+config/local.php
+client_secret*.json
+*.pem
+*.key
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

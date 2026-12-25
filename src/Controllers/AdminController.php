@@ -1,0 +1,381 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OpKit\Controllers;
+
+use OpKit\Database;
+use OpKit\Helpers;
+use OpKit\Services\ModuleService;
+use OpKit\Services\OrderService;
+use OpKit\Services\PaymentService;
+use OpKit\Services\SettingsService;
+
+class AdminController
+{
+    public static function loginForm(): void
+    {
+        if (Helpers::isAdminLoggedIn()) {
+            Helpers::redirect('/admin');
+        }
+        Helpers::render('admin/login', [
+            'pageTitle' => 'Login Admin — Operator Kit',
+            'settings' => SettingsService::all(),
+        ], null);
+    }
+
+    public static function loginSubmit(): void
+    {
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token keamanan tidak valid. Silakan coba lagi.');
+            Helpers::redirect('/admin/login');
+        }
+
+        $email = trim((string) ($_POST['email'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
+
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare('SELECT * FROM admins WHERE LOWER(email) = LOWER(?) LIMIT 1');
+        $stmt->execute([$email]);
+        $admin = $stmt->fetch();
+
+        if (!$admin || !password_verify($password, (string) $admin['password_hash'])) {
+            Helpers::flash('error', 'Email atau password admin salah.');
+            Helpers::redirect('/admin/login');
+        }
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        session_regenerate_id(true);
+        $_SESSION['admin_id'] = (int) $admin['id'];
+        $_SESSION['admin_name'] = (string) $admin['name'];
+        $_SESSION['admin_email'] = (string) $admin['email'];
+
+        Helpers::flash('success', 'Selamat datang kembali, ' . $admin['name'] . '!');
+        Helpers::redirect('/admin');
+    }
+
+    public static function logout(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_email']);
+        Helpers::flash('success', 'Anda telah keluar dari Admin Panel.');
+        Helpers::redirect('/admin/login');
+    }
+
+    public static function dashboard(): void
+    {
+        Helpers::requireAdmin();
+        $stats = OrderService::stats();
+        $recentOrders = array_slice(OrderService::all(), 0, 8);
+        $modules = ModuleService::all(false);
+
+        Helpers::render('admin/dashboard', [
+            'pageTitle' => 'Dashboard Admin — Operator Kit',
+            'activeNav' => 'dashboard',
+            'settings' => SettingsService::all(),
+            'stats' => $stats,
+            'recentOrders' => $recentOrders,
+            'modules' => $modules,
+        ], 'layouts/admin');
+    }
+
+    public static function modulesIndex(): void
+    {
+        Helpers::requireAdmin();
+        Helpers::render('admin/modules', [
+            'pageTitle' => 'Kelola Produk, Tema & Modul — Admin OpKit',
+            'activeNav' => 'modules',
+            'settings' => SettingsService::all(),
+            'modules' => ModuleService::all(false),
+        ], 'layouts/admin');
+    }
+
+    public static function modulesSyncCatalog(): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token CSRF tidak valid.');
+            Helpers::redirect('/admin/modules');
+        }
+        $added = ModuleService::syncDefaultCatalog();
+        Helpers::flash('success', $added > 0
+            ? "Berhasil menambahkan {$added} paket baru (Edisi Gratis / Upgrade Pro / Tema Premium / Add-on) ke katalog."
+            : 'Seluruh 11 paket katalog Freemium, Pro, Tema, & Add-on sudah lengkap.');
+        Helpers::redirect('/admin/modules');
+    }
+
+    public static function moduleCreateForm(): void
+    {
+        Helpers::requireAdmin();
+        Helpers::render('admin/module_form', [
+            'pageTitle' => 'Tambah Modul Baru — Admin OpKit',
+            'activeNav' => 'modules',
+            'settings' => SettingsService::all(),
+            'module' => null,
+            'releases' => [],
+        ], 'layouts/admin');
+    }
+
+    public static function moduleStore(): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token CSRF tidak valid.');
+            Helpers::redirect('/admin/modules');
+        }
+
+        try {
+            $zipFile = $_FILES['zip_file'] ?? null;
+            $mod = ModuleService::create($_POST, $zipFile);
+            Helpers::flash('success', 'Modul "' . $mod['name'] . '" berhasil ditambahkan dan siap dijual di halaman utama.');
+            Helpers::redirect('/admin/modules');
+        } catch (\Throwable $e) {
+            Helpers::flash('error', 'Gagal menambah modul: ' . $e->getMessage());
+            Helpers::redirect('/admin/modules/create');
+        }
+    }
+
+    public static function moduleEditForm(int $id): void
+    {
+        Helpers::requireAdmin();
+        $module = ModuleService::find($id);
+        if (!$module) {
+            Helpers::flash('error', 'Modul tidak ditemukan.');
+            Helpers::redirect('/admin/modules');
+        }
+
+        Helpers::render('admin/module_form', [
+            'pageTitle' => 'Edit Modul: ' . $module['short_name'] . ' — Admin OpKit',
+            'activeNav' => 'modules',
+            'settings' => SettingsService::all(),
+            'module' => $module,
+            'releases' => ModuleService::releases($id),
+        ], 'layouts/admin');
+    }
+
+    public static function moduleUpdate(int $id): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token CSRF tidak valid.');
+            Helpers::redirect('/admin/modules');
+        }
+
+        try {
+            $zipFile = $_FILES['zip_file'] ?? null;
+            $mod = ModuleService::update($id, $_POST, $zipFile);
+            Helpers::flash('success', 'Perubahan modul "' . $mod['name'] . '" berhasil disimpan.');
+            Helpers::redirect('/admin/modules/' . $id . '/edit');
+        } catch (\Throwable $e) {
+            Helpers::flash('error', 'Gagal memperbarui modul: ' . $e->getMessage());
+            Helpers::redirect('/admin/modules/' . $id . '/edit');
+        }
+    }
+
+    public static function moduleToggle(int $id): void
+    {
+        Helpers::requireAdmin();
+        if (Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            ModuleService::toggleActive($id);
+            Helpers::flash('success', 'Status tampil modul berhasil diperbarui.');
+        }
+        Helpers::redirect('/admin/modules');
+    }
+
+    public static function moduleDelete(int $id): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token CSRF tidak valid.');
+            Helpers::redirect('/admin/modules');
+        }
+
+        try {
+            ModuleService::delete($id);
+            Helpers::flash('success', 'Modul berhasil dihapus.');
+        } catch (\Throwable $e) {
+            Helpers::flash('error', $e->getMessage());
+        }
+        Helpers::redirect('/admin/modules');
+    }
+
+    public static function moduleTestDownload(int $id): void
+    {
+        Helpers::requireAdmin();
+        $module = ModuleService::find($id);
+        $path = $module ? ModuleService::zipPath($module) : null;
+        if (!$module || !$path) {
+            Helpers::flash('error', 'File ZIP belum tersedia untuk modul ini.');
+            Helpers::redirect('/admin/modules');
+        }
+        $downloadName = $module['zip_original_name'] ?: ('opkit-' . $module['module_key'] . '-v' . $module['version'] . '.zip');
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . basename($downloadName) . '"');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
+    }
+
+    public static function ordersIndex(): void
+    {
+        Helpers::requireAdmin();
+        $status = strtoupper(trim((string) ($_GET['status'] ?? '')));
+        Helpers::render('admin/orders', [
+            'pageTitle' => 'Pesanan & Transaksi — Admin OpKit',
+            'activeNav' => 'orders',
+            'settings' => SettingsService::all(),
+            'orders' => OrderService::all($status),
+            'statusFilter' => $status,
+        ], 'layouts/admin');
+    }
+
+    public static function orderMarkPaid(string $orderCode): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token CSRF tidak valid.');
+            Helpers::redirect('/admin/orders');
+        }
+        try {
+            OrderService::markAsPaid($orderCode, 'admin_manual');
+            Helpers::flash('success', 'Pesanan ' . $orderCode . ' ditandai LUNAS dan lisensi telah diterbitkan.');
+        } catch (\Throwable $e) {
+            Helpers::flash('error', $e->getMessage());
+        }
+        Helpers::redirect('/admin/orders');
+    }
+
+    public static function orderCancel(string $orderCode): void
+    {
+        Helpers::requireAdmin();
+        if (Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            OrderService::markStatus($orderCode, 'CANCELLED');
+            Helpers::flash('success', 'Pesanan ' . $orderCode . ' dibatalkan.');
+        }
+        Helpers::redirect('/admin/orders');
+    }
+
+    public static function licensesIndex(): void
+    {
+        Helpers::requireAdmin();
+        Helpers::render('admin/licenses', [
+            'pageTitle' => 'Manajemen Lisensi Sekolah — Admin OpKit',
+            'activeNav' => 'licenses',
+            'settings' => SettingsService::all(),
+            'licenses' => OrderService::allLicenses(),
+        ], 'layouts/admin');
+    }
+
+    public static function licenseToggle(int $id): void
+    {
+        Helpers::requireAdmin();
+        if (Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            OrderService::toggleLicenseStatus($id);
+            Helpers::flash('success', 'Status lisensi berhasil diubah.');
+        }
+        Helpers::redirect('/admin/licenses');
+    }
+
+    public static function settingsForm(): void
+    {
+        Helpers::requireAdmin();
+        $pdo = Database::pdo();
+        $logs = $pdo->query('SELECT * FROM webhook_logs ORDER BY id DESC LIMIT 15')->fetchAll();
+
+        Helpers::render('admin/settings', [
+            'pageTitle' => 'Pengaturan Toko, WA & Payment Gateway — Admin OpKit',
+            'activeNav' => 'settings',
+            'settings' => SettingsService::all(),
+            'webhookLogs' => $logs,
+        ], 'layouts/admin');
+    }
+
+    public static function settingsSave(): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token CSRF tidak valid.');
+            Helpers::redirect('/admin/settings');
+        }
+
+        $allowed = [
+            'brand_name',
+            'brand_domain',
+            'product_name',
+            'whatsapp_number',
+            'whatsapp_display',
+            'whatsapp_default_message',
+            'support_email',
+            'demo_url',
+            'demo_admin_note',
+            'footer_note',
+            'payment_provider',
+            'payment_expiry_hours',
+            'midtrans_server_key',
+            'midtrans_signature_key',
+            'midtrans_client_key',
+            'midtrans_merchant_id',
+            'tripay_api_key',
+            'tripay_private_key',
+            'tripay_merchant_code',
+            'tripay_qris_channel',
+            'google_client_id',
+            'google_client_secret',
+        ];
+
+        $updates = [];
+        foreach ($allowed as $key) {
+            if (array_key_exists($key, $_POST)) {
+                $updates[$key] = trim((string) $_POST[$key]);
+            }
+        }
+        $updates['payment_sandbox'] = !empty($_POST['payment_sandbox']) ? '1' : '0';
+
+        SettingsService::setMany($updates);
+
+        // Optional: update admin password
+        $newPass = (string) ($_POST['new_admin_password'] ?? '');
+        if ($newPass !== '') {
+            if (strlen($newPass) < 8) {
+                Helpers::flash('error', 'Pengaturan toko disimpan, tetapi password admin baru minimal 8 karakter.');
+                Helpers::redirect('/admin/settings');
+            }
+            $pdo = Database::pdo();
+            $stmt = $pdo->prepare('UPDATE admins SET password_hash = ?, updated_at = ? WHERE id = ?');
+            $stmt->execute([password_hash($newPass, PASSWORD_DEFAULT), date('Y-m-d H:i:s'), (int) $_SESSION['admin_id']]);
+        }
+
+        Helpers::flash('success', 'Pengaturan toko, WhatsApp, dan Payment Gateway berhasil disimpan.');
+        Helpers::redirect('/admin/settings');
+    }
+
+    public static function testTripay(): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token keamanan tidak valid.');
+            Helpers::redirect('/admin/settings');
+        }
+
+        $res = PaymentService::testTripayConnection();
+        Helpers::flash($res['ok'] ? 'success' : 'error', $res['message']);
+        Helpers::redirect('/admin/settings');
+    }
+
+    public static function testMidtrans(): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token keamanan tidak valid.');
+            Helpers::redirect('/admin/settings');
+        }
+
+        $res = PaymentService::testMidtransConnection();
+        Helpers::flash($res['ok'] ? 'success' : 'error', $res['message']);
+        Helpers::redirect('/admin/settings');
+    }
+}

@@ -1,0 +1,7 @@
+# Lindungi seluruh file database, paket ZIP, dan log dari akses publik langsung
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Deny from all
+</IfModule>

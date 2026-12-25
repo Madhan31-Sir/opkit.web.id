@@ -1,0 +1,386 @@
+<?php
+/**
+ * Konfigurasi Default Operator Kit (opkit.web.id)
+ *
+ * Edit nilai placeholder di bawah ini untuk menyesuaikan data awal website Anda.
+ * Setelah website berjalan, sebagian besar pengaturan ini juga dapat diubah
+ * langsung melalui Admin Panel (/admin/settings).
+ */
+
+return [
+    'app' => [
+        'name' => 'Operator Kit',
+        'short_name' => 'OpKit',
+        'domain' => 'opkit.web.id',
+        'tagline' => 'Website & Sistem Informasi Sekolah / Madrasah All-in-One',
+        'base_url' => '', // Kosongkan untuk deteksi otomatis, atau isi mis: 'https://opkit.web.id'
+        'timezone' => 'Asia/Jakarta',
+        'debug' => false,
+    ],
+
+    // Konfigurasi Database: default 'sqlite' (langsung jalan tanpa setup).
+    // Untuk MySQL/MariaDB di cPanel/Domainesia, ubah 'driver' => 'mysql' dan isi kredensial di bawah.
+    'database' => [
+        'driver' => 'sqlite', // 'sqlite' atau 'mysql'
+        'sqlite_path' => __DIR__ . '/../storage/database/opkit.sqlite',
+        'mysql' => [
+            'host' => '127.0.0.1',
+            'port' => '3306',
+            'database' => 'opkit_store',
+            'username' => 'root',
+            'password' => '',
+            'charset' => 'utf8mb4',
+        ],
+    ],
+
+    // Placeholder kontak, demo, dan branding (bisa diubah juga di /admin/settings)
+    'store' => [
+        'brand_name' => 'Operator Kit',
+        'brand_domain' => 'opkit.web.id',
+        'product_name' => 'SekolahSite — Sistem Informasi Sekolah & Madrasah',
+        'whatsapp_number' => '6281234567890', // Format internasional tanpa tanda + (ganti dengan nomor WA Anda)
+        'whatsapp_display' => '+62 812-3456-7890',
+        'whatsapp_default_message' => 'Halo Admin Operator Kit (opkit.web.id), saya tertarik dengan Website & Sistem Informasi Sekolah/Madrasah All-in-One.',
+        'support_email' => 'halo@opkit.web.id',
+        'demo_url' => 'https://demo.opkit.web.id',
+        'demo_admin_note' => 'Akun Demo Admin & WKM tersedia — klik chat WA untuk akses cepat.',
+        'app_latest_version' => '1.0.0',
+        'footer_note' => 'Solusi digital praktis untuk operator sekolah & madrasah Indonesia.',
+    ],
+
+    // Konfigurasi Payment Gateway Otomatis (QRIS / GoPay / DANA)
+    // Default Produksi: 'tripay' (sandbox = false). Masukkan API Key, Private Key, & Merchant Code
+    // di Admin Panel (/admin/settings) agar pembayaran QRIS, GoPay (via QRIS), & DANA langsung aktif.
+    'payment' => [
+        'provider' => 'tripay', // 'tripay', 'midtrans', atau 'simulation'
+        'sandbox' => false,
+        'expiry_hours' => 24,
+        'enabled_methods' => ['qris', 'gopay', 'dana'],
+        'midtrans' => [
+            'server_key' => '',
+            'signature_key' => '',
+            'client_key' => '',
+            'merchant_id' => '',
+        ],
+        'tripay' => [
+            'api_key' => '',
+            'private_key' => '',
+            'merchant_code' => '',
+            'qris_channel' => 'QRIS2', // QRIS2 (disarankan Tripay) atau QRIS / QRISC
+        ],
+    ],
+
+    // Konfigurasi Login Pembeli (Google OAuth 2.0 & Email)
+    // Kosongkan client_id/client_secret untuk memakai mode simulasi Google lokal;
+    // isi dari Google Cloud Console saat siap produksi (bisa juga lewat /admin/settings).
+    'oauth' => [
+        'google_client_id' => '',
+        'google_client_secret' => '',
+    ],
+
+    // Akun Admin Default (segera ganti password melalui menu Pengaturan di Admin Panel!)
+    'admin' => [
+        'email' => 'admin@opkit.web.id',
+        'name' => 'Administrator OpKit',
+        'default_password' => 'opkit12345',
+    ],
+
+    // Katalog Produk & Modul Awal (11 Paket Rilis Resmi SekolahSite — harga placeholder bebas diubah di /admin/modules)
+    'seed_modules' => [
+        // 1. EDISI GRATIS (Rp 0 — Unduh Langsung)
+        [
+            'module_key' => 'free_edition',
+            'slug' => 'edisi-gratis-sekolahsite',
+            'name' => 'Edisi Gratis — Website Profil Sekolah (Nusantara Modern)',
+            'short_name' => 'Edisi Gratis (Rp 0)',
+            'category' => 'free',
+            'badge' => 'GRATIS • Coba Sekarang',
+            'icon' => 'sparkles',
+            'price' => 0,
+            'original_price' => null,
+            'version' => '1.0.0',
+            'recommended_zip' => 'paket-gratis-v1.0.0.zip',
+            'summary' => 'Website profil sekolah profesional memakai Tema Nusantara Modern, Pengaturan Website lengkap, Web Installer (/install), JALANKAN-LOKAL.bat, dan menu Lisensi & Update untuk upgrade 1-klik kapan saja.',
+            'description' => 'Mulai go-digital tanpa biaya! Edisi Gratis sudah lengkap dengan halaman publik profesional (Akreditasi, Tahun Berdiri, Program Unggulan, Fasilitas, Visi-Misi, Pimpinan, PPDB, Pengumuman Ticker, Testimoni, & WhatsApp), siap dipasang di cPanel/Domainesia tanpa setting /public atau dicoba di komputer lokal lewat JALANKAN-LOKAL.bat.',
+            'features' => [
+                'Tema Default Nusantara Modern yang bersih, responsif, & siap pakai',
+                'Pengaturan Website lengkap: Akreditasi, Tahun Berdiri, Program Unggulan, Fasilitas, Visi-Misi, Pimpinan, PPDB, Ticker, Testimoni, & WA',
+                'Web Installer visual (/install) & JALANKAN-LOKAL.bat untuk uji coba di laptop',
+                'Siap hosting cPanel / DomaiNesia langsung di root tanpa setting /public',
+                'Dilengkapi menu Lisensi & Update untuk Upgrade Pro, Tema Premium, & Add-on 1-klik tanpa install ulang',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Edisi Gratis SekolahSite (paket-gratis-v1.0.0.zip).',
+            'sort_order' => 1,
+            'is_active' => 1,
+            'is_featured' => 1,
+        ],
+
+        // 2. UPGRADE PRO 1-KLIK (Dari Edisi Gratis -> Pro Dasar)
+        [
+            'module_key' => 'upgrade_pro',
+            'slug' => 'upgrade-pro-dasar-1-klik',
+            'name' => 'Upgrade Pro Dasar (1-Klik dari Edisi Gratis)',
+            'short_name' => 'Upgrade Pro Dasar (1-Klik)',
+            'category' => 'core',
+            'badge' => 'Paling Praktis • 91 KB',
+            'icon' => 'zap',
+            'price' => 650000,
+            'original_price' => 950000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'upgrade-pro-dasar.zip',
+            'summary' => 'Buka seluruh fitur Pro Dasar di instalasi Edisi Gratis Anda tanpa install ulang! Cukup unggah upgrade-pro-dasar.zip di menu Lisensi & Update.',
+            'description' => 'Khusus bagi sekolah yang sudah memasang Edisi Gratis. Begitu file upgrade-pro-dasar.zip diunggah melalui /pengaturan/update-sistem, seluruh fitur Pro Dasar dan migrasi databasenya langsung aktif otomatis tanpa menghapus pengaturan website Anda.',
+            'features' => [
+                'Membuka Manajemen Siswa (Import/Export Excel, Cetak Dokumen Massal, Mode Mandiri & Integrasi RDM)',
+                'Membuka Manajemen Guru & Tendik (Jabatan, Pangkat/Golongan, Status Kepegawaian, Import/Export Excel)',
+                'Membuka Manajemen Berita SEO-Friendly & Dokumentasi Prestasi Siswa',
+                'Membuka Manajemen Akun Multi-Role (Administrator + WKM Kurikulum, Kesiswaan, Sarpras, & HUMAS)',
+                'Membuka Template Dokumen Siswa & Pengaturan Database RDM langsung dari panel admin',
+                'Upgrade 1-klik tanpa install ulang & otomatis menjalankan migrasi database',
+            ],
+            'changelog' => 'v1.0.0 - Paket Upgrade 1-Klik Gratis ke Pro Dasar (upgrade-pro-dasar.zip).',
+            'sort_order' => 2,
+            'is_active' => 1,
+            'is_featured' => 1,
+        ],
+
+        // 3. PAKET DASAR PRO FULL INSTALL (Langsung Install Pro dari Awal)
+        [
+            'module_key' => 'core',
+            'slug' => 'paket-dasar-pro-full',
+            'name' => 'Paket Dasar Pro (Full Installer Langsung Pro)',
+            'short_name' => 'Paket Dasar Pro (Full Install)',
+            'category' => 'core',
+            'badge' => 'Beli Putus • Full ZIP',
+            'icon' => 'building',
+            'price' => 750000,
+            'original_price' => 1250000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'paket-dasar-v1.0.0.zip',
+            'summary' => 'Paket instalasi penuh langsung Edisi Pro Dasar (Web Installer + Tema Nusantara Modern + 5 Modul Inti Pro: Siswa, Guru, Berita, Prestasi, Multi-Role WKM).',
+            'description' => 'Cocok untuk sekolah/madrasah yang ingin langsung memasang Edisi Pro lengkap sejak awal tanpa melalui Edisi Gratis. Termasuk Web Installer visual, 5 fitur inti Pro, dan siap ditambah Tema Premium maupun Add-on kapan saja.',
+            'features' => [
+                'Full installer Laravel 12 siap upload cPanel / DomaiNesia + Web Installer (/install)',
+                'Website Profil Publik Modern (Tema Nusantara Modern) + Live Search Berita & Prestasi',
+                'Manajemen Siswa (Import Excel, Cetak Massal, Mode Mandiri / Sinkron RDM)',
+                'Manajemen Guru & Tendik lengkap + Import/Export Excel',
+                'Manajemen Berita SEO, Prestasi, Template Dokumen, & Multi-Role Admin + 4 WKM',
+            ],
+            'changelog' => 'v1.0.0 - Paket Dasar Pro Full Installer (paket-dasar-v1.0.0.zip).',
+            'sort_order' => 3,
+            'is_active' => 1,
+            'is_featured' => 0,
+        ],
+
+        // 4. BUNDEL 3 TEMA PREMIUM
+        [
+            'module_key' => 'tema_premium',
+            'slug' => 'bundel-3-tema-premium',
+            'name' => 'Bundel 3 Tema Premium (Hemat Semua Tema)',
+            'short_name' => 'Bundel 3 Tema Premium',
+            'category' => 'theme',
+            'badge' => 'Hemat 35% • 3 Tema',
+            'icon' => 'layers',
+            'price' => 250000,
+            'original_price' => 375000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'addon-tema-premium.zip',
+            'summary' => 'Dapatkan sekaligus 3 Tema Premium (Akademik Heritage, Editorial Bento, & EduTech Aurora) dalam 1 file ZIP. Bebas gonta-ganti tampilan dari Pengaturan Website!',
+            'description' => 'Upgrade tampilan website sekolah Anda kapan saja tanpa mengubah isi data. Cukup unggah addon-tema-premium.zip di menu Lisensi & Update dan seluruh 3 tema premium langsung terbuka di Pengaturan Tema.',
+            'features' => [
+                'Termasuk Tema Akademik Heritage (klasik serif formal & berwibawa)',
+                'Termasuk Tema Editorial Bento (modern Bento Grid bersih & informatif)',
+                'Termasuk Tema EduTech Aurora (dark-glow futuristik & elegan)',
+                'Bisa dipasang pada Edisi Gratis maupun Edisi Pro via upload 1 file .zip',
+                'Bebas berpindah antar 4 tema (termasuk Nusantara Modern) kapan saja',
+            ],
+            'changelog' => 'v1.0.0 - Bundel 3 Tema Premium (addon-tema-premium.zip).',
+            'sort_order' => 10,
+            'is_active' => 1,
+            'is_featured' => 1,
+        ],
+
+        // 5-7. TEMA SATUAN
+        [
+            'module_key' => 'tema_klasik',
+            'slug' => 'tema-akademik-heritage',
+            'name' => 'Tema Akademik Heritage (Klasik Serif Formal)',
+            'short_name' => 'Tema Akademik Heritage',
+            'category' => 'theme',
+            'badge' => 'Tema Satuan • Klasik',
+            'icon' => 'award',
+            'price' => 125000,
+            'original_price' => 175000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'tema-klasik.zip',
+            'summary' => 'Tampilan klasik berwibawa dengan tipografi serif formal — sangat cocok untuk madrasah unggulan, pesantren modern, dan sekolah negeri favorit.',
+            'description' => 'Tema satuan siap pasang 1-klik lewat menu Lisensi & Update. Memberikan kesan institusi pendidikan yang matang, terpercaya, dan akademis.',
+            'features' => [
+                'Tipografi serif formal yang elegan & mudah dibaca',
+                'Tata letak terstruktur untuk visi-misi, profil pimpinan, & akreditasi',
+                'Responsif penuh di HP, tablet, dan desktop',
+                'Kompatibel Edisi Gratis maupun Edisi Pro (tema-klasik.zip)',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Tema Akademik Heritage (tema-klasik.zip).',
+            'sort_order' => 11,
+            'is_active' => 1,
+            'is_featured' => 0,
+        ],
+        [
+            'module_key' => 'tema_minimalis',
+            'slug' => 'tema-editorial-bento',
+            'name' => 'Tema Editorial Bento (Modern Bento Grid)',
+            'short_name' => 'Tema Editorial Bento',
+            'category' => 'theme',
+            'badge' => 'Tema Satuan • Bento',
+            'icon' => 'globe',
+            'price' => 125000,
+            'original_price' => 175000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'tema-minimalis.zip',
+            'summary' => 'Desain minimalis bergaya Bento Grid modern yang bersih, ringkas, dan menonjolkan program unggulan serta fasilitas sekolah secara visual.',
+            'description' => 'Terinspirasi gaya editorial & produk teknologi modern. Sangat ringan dan nyaman dilihat orang tua maupun calon siswa baru.',
+            'features' => [
+                'Layout Bento Grid modern dengan kartu informasi yang rapi',
+                'Fokus tinggi pada keterbacaan program unggulan, PPDB, & berita',
+                'Ringan, cepat dimuat, dan ramah SEO',
+                'Kompatibel Edisi Gratis maupun Edisi Pro (tema-minimalis.zip)',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Tema Editorial Bento (tema-minimalis.zip).',
+            'sort_order' => 12,
+            'is_active' => 1,
+            'is_featured' => 0,
+        ],
+        [
+            'module_key' => 'tema_futuristik',
+            'slug' => 'tema-edutech-aurora',
+            'name' => 'Tema EduTech Aurora (Dark-Glow Futuristik)',
+            'short_name' => 'Tema EduTech Aurora',
+            'category' => 'theme',
+            'badge' => 'Tema Satuan • Futuristik',
+            'icon' => 'sparkles',
+            'price' => 125000,
+            'original_price' => 175000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'tema-futuristik.zip',
+            'summary' => 'Tampilan dark-glow futuristik bergaya sekolah digital & SMK/MA berbasis teknologi dengan aksen gradien aurora yang mencolok.',
+            'description' => 'Tampil beda dan modern di mata calon siswa! Cocok untuk SMK IT, sekolah berbasis riset/teknologi, maupun madrasah digital.',
+            'features' => [
+                'Tema dark-glow futuristik dengan aksen aurora modern',
+                'Kontras tajam untuk statistik sekolah, prestasi, & ajakan PPDB',
+                'Micro-interaction halus & responsif di semua layar',
+                'Kompatibel Edisi Gratis maupun Edisi Pro (tema-futuristik.zip)',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Tema EduTech Aurora (tema-futuristik.zip).',
+            'sort_order' => 13,
+            'is_active' => 1,
+            'is_featured' => 0,
+        ],
+
+        // 8-11. MODUL ADD-ON LANJUTAN
+        [
+            'module_key' => 'persuratan',
+            'slug' => 'modul-persuratan-otomatis',
+            'name' => 'Modul Persuratan Otomatis',
+            'short_name' => 'Persuratan Otomatis',
+            'category' => 'addon',
+            'badge' => 'Paling Populer',
+            'icon' => 'mail',
+            'price' => 250000,
+            'original_price' => 350000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'addon-persuratan.zip',
+            'summary' => 'Arsip surat masuk & surat keluar otomatis dengan template Word (.docx), placeholder otomatis, dan penomoran surat dinamis.',
+            'description' => 'Percepat administrasi tata usaha sekolah/madrasah. Cukup upload template .docx dengan placeholder, sistem otomatis mendeteksi variabel dan menghasilkan surat siap cetak beserta penomoran otomatis.',
+            'features' => [
+                'Arsip Surat Masuk lengkap dengan lampiran file digital & export Excel',
+                'Surat Keluar otomatis berbasis template Microsoft Word (.docx)',
+                'Analisa placeholder otomatis dari file template & starter template siap pakai',
+                'Format penomoran surat otomatis yang fleksibel & bisa dikustomisasi',
+                'Import & Export data surat keluar ke Excel untuk pelaporan arsip',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Modul Persuratan (addon-persuratan.zip).',
+            'sort_order' => 20,
+            'is_active' => 1,
+            'is_featured' => 1,
+        ],
+        [
+            'module_key' => 'roster',
+            'slug' => 'modul-roster-jadwal-pelajaran',
+            'name' => 'Modul Roster / Jadwal Pelajaran',
+            'short_name' => 'Roster Pelajaran',
+            'category' => 'addon',
+            'badge' => 'WKM Kurikulum',
+            'icon' => 'calendar',
+            'price' => 200000,
+            'original_price' => 300000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'addon-roster.zip',
+            'summary' => 'Susun banyak set jadwal pelajaran, generate jam waktu otomatis, pemetaan Guru–Mapel–Tingkat, dan export Excel rapi.',
+            'description' => 'Dirancang khusus membantu WKM Kurikulum menyusun roster semester ganjil, genap, maupun jadwal khusus ujian tanpa bentrok dan siap cetak ke Excel.',
+            'features' => [
+                'Mendukung banyak set jadwal (Semester Ganjil, Genap, Ramadhan, dll.)',
+                'Generator jam pelajaran & durasi waktu otomatis',
+                'Pemetaan Guru – Mata Pelajaran – Tingkat secara terstruktur',
+                'Fitur reset jadwal per kelas & manajemen rombel fleksibel',
+                'Export jadwal pelajaran ke file Excel yang rapi dan siap cetak',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Modul Roster Pelajaran (addon-roster.zip).',
+            'sort_order' => 21,
+            'is_active' => 1,
+            'is_featured' => 0,
+        ],
+        [
+            'module_key' => 'raport_rdm',
+            'slug' => 'modul-raport-rdm',
+            'name' => 'Modul Raport RDM',
+            'short_name' => 'Raport RDM',
+            'category' => 'addon',
+            'badge' => 'Khusus Madrasah RDM',
+            'icon' => 'file-text',
+            'price' => 250000,
+            'original_price' => 350000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'addon-raport_rdm.zip',
+            'summary' => 'Pratinjau dan cetak PDF Raport langsung dari database RDM lengkap dengan pengaturan background cetak resmi madrasah.',
+            'description' => 'Terhubung langsung ke database RDM (Raport Digital Madrasah) yang konfigurasinya cukup diisi lewat panel admin tanpa edit file .env.',
+            'features' => [
+                'Integrasi langsung ke database eksternal RDM melalui panel admin',
+                'Pratinjau halaman raport siswa secara cepat di browser',
+                'Cetak PDF Raport rapi siap bagikan ke wali murid',
+                'Pengaturan background/bingkai cetak RDM yang mudah diganti',
+                'Otomatis menyembunyikan menu jika madrasah belum mengaktifkan RDM',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Modul Raport RDM (addon-raport_rdm.zip).',
+            'sort_order' => 22,
+            'is_active' => 1,
+            'is_featured' => 0,
+        ],
+        [
+            'module_key' => 'tugas',
+            'slug' => 'modul-daftar-tugas-kiosk-tv',
+            'name' => 'Modul Daftar Tugas & Kiosk TV',
+            'short_name' => 'Tugas & Kiosk TV',
+            'category' => 'addon',
+            'badge' => 'Monitor Ruang Guru',
+            'icon' => 'monitor',
+            'price' => 200000,
+            'original_price' => 300000,
+            'version' => '1.0.0',
+            'recommended_zip' => 'addon-tugas.zip',
+            'summary' => 'Manajemen tugas sekolah dengan prioritas, progres & tenggat waktu, ditambah tampilan Dashboard Kiosk TV real-time.',
+            'description' => 'Tingkatkan koordinasi tim guru dan tata usaha dengan papan tugas terpusat serta layar monitor TV real-time yang menampilkan statistik sekolah, progres pekerjaan, dan cuaca lokal.',
+            'features' => [
+                'Manajemen daftar tugas lengkap: prioritas, progres persentase, status & tenggat waktu',
+                'Pengingat tenggat tugas untuk memastikan pekerjaan sekolah selesai tepat waktu',
+                'Tampilan Dashboard Kiosk TV full-screen real-time yang elegan',
+                'Menampilkan statistik sekolah, progres tugas berjalan, & cuaca lokal',
+                'Siap ditampilkan di Smart TV / layar monitor ruang guru maupun ruang TU',
+            ],
+            'changelog' => 'v1.0.0 - Rilis Modul Daftar Tugas & Kiosk TV (addon-tugas.zip).',
+            'sort_order' => 23,
+            'is_active' => 1,
+            'is_featured' => 0,
+        ],
+    ],
+];

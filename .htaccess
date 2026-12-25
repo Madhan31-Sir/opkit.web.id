@@ -1,0 +1,18 @@
+Options -Indexes
+RewriteEngine On
+
+# Paksa HTTPS saat online di domain produksi (kompatibel AutoSSL DomaiNesia & Cloudflare)
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Blokir akses langsung ke folder internal & file sensitif
+RewriteRule ^(config|src|views|storage|dist)(/|$) - [F,L]
+RewriteRule ^(\.git|\.env|router\.php|README\.md) - [F,L]
+RewriteRule \.(sqlite|sqlite3|sql|log|bak)$ - [F,L]
+
+# Arahkan semua request non-file ke index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]
