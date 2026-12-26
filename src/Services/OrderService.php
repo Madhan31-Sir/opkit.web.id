@@ -244,7 +244,7 @@ class OrderService
 
         try {
             $purchasedKeys = array_values(array_unique(array_map(fn($i) => $i['module_key'], $order['items'])));
-            $addonKeys = array_values(array_filter($purchasedKeys, fn($k) => !in_array($k, ['free_edition', 'core'], true)));
+            $addonKeys = array_values(array_filter($purchasedKeys, fn($k) => !in_array($k, ['free_edition', 'free_edition_win', 'core'], true)));
 
             $licenseKey = null;
 
@@ -443,7 +443,7 @@ class OrderService
 
         foreach ($rawKeys as $rawKey) {
             $k = strtolower(trim((string) $rawKey));
-            if ($k === '' || in_array($k, ['free_edition', 'core'], true)) {
+            if ($k === '' || in_array($k, ['free_edition', 'free_edition_win', 'core'], true)) {
                 continue;
             }
             $cleanRaw[] = $k;
@@ -790,7 +790,23 @@ class OrderService
             return true;
         }
 
-        return str_ends_with($d, '.localhost') || str_ends_with($d, '.local') || str_ends_with($d, '.test');
+        if (str_ends_with($d, '.localhost')
+            || str_ends_with($d, '.local')
+            || str_ends_with($d, '.test')
+            || str_ends_with($d, '.trycloudflare.com')) {
+            return true;
+        }
+
+        if (filter_var($d, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            if (str_starts_with($d, '10.') || str_starts_with($d, '192.168.')) {
+                return true;
+            }
+            if (preg_match('/^172\.(1[6-9]|2[0-9]|3[0-1])\./', $d)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function hydrateOrder(array $order): array

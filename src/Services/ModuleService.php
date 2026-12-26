@@ -463,8 +463,8 @@ class ModuleService
 
         $originalName = basename((string) ($file['name'] ?? 'module.zip'));
         $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-        if ($ext !== 'zip') {
-            throw new RuntimeException('File paket harus berformat .zip.');
+        if (!in_array($ext, ['zip', 'exe'], true)) {
+            throw new RuntimeException('File paket harus berformat .zip (atau .exe untuk installer Windows).');
         }
 
         $tmpPath = (string) ($file['tmp_name'] ?? '');
@@ -474,7 +474,7 @@ class ModuleService
 
         $manifestVersion = null;
         $manifestModule = null;
-        if (class_exists(ZipArchive::class)) {
+        if ($ext === 'zip' && class_exists(ZipArchive::class)) {
             $zip = new ZipArchive();
             if ($zip->open($tmpPath) !== true) {
                 throw new RuntimeException('File ZIP tidak valid atau rusak.');
@@ -498,7 +498,7 @@ class ModuleService
 
         $safeKey = preg_replace('/[^a-z0-9_\-]/i', '_', $moduleKey);
         $safeVer = preg_replace('/[^a-z0-9_\-\.]/i', '_', $version);
-        $storedName = sprintf('%s_v%s_%s.zip', $safeKey, $safeVer, bin2hex(random_bytes(4)));
+        $storedName = sprintf('%s_v%s_%s.%s', $safeKey, $safeVer, bin2hex(random_bytes(4)), $ext);
         $destPath = self::packagesDir() . '/' . $storedName;
 
         if (!move_uploaded_file($tmpPath, $destPath)) {

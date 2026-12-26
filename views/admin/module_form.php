@@ -129,8 +129,8 @@ $icons = [
             <?php endif; ?>
             <div class="form-grid-2" style="margin-top:12px;">
                 <div class="form-group">
-                    <label for="zip_file">Upload File .zip ke Server (Kosongkan jika tidak mengganti)</label>
-                    <input type="file" id="zip_file" name="zip_file" accept=".zip,application/zip">
+                    <label for="zip_file">Upload File .zip / .exe ke Server (Kosongkan jika tidak mengganti)</label>
+                    <input type="file" id="zip_file" name="zip_file" accept=".zip,.exe,application/zip,application/octet-stream">
                 </div>
                 <div class="form-group">
                     <label for="recommended_zip">Nama File Rilis Acuan (Opsional)</label>

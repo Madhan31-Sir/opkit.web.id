@@ -38,12 +38,12 @@ foreach ($themeModules as $tm) {
             </p>
 
             <div class="hero-cta">
-                <a href="<?= $freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis' ?>" class="btn btn-primary btn-lg">
+                <a href="<?= !empty($freeWinModule) ? '/download-gratis/' . Helpers::e($freeWinModule['slug']) : ($freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis') ?>" class="btn btn-primary btn-lg">
                     <?= Helpers::iconSvg('download', 'icon-sm') ?>
-                    Unduh Paket Gratis (Rp 0)
+                    Unduh Installer Windows (.exe — Rp 0)
                 </a>
-                <a href="#modul-addon" class="btn btn-outline btn-lg">
-                    Lihat Katalog Add-on &rarr;
+                <a href="<?= $freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis' ?>" class="btn btn-outline btn-lg">
+                    Unduh Paket Hosting (.zip)
                 </a>
                 <a href="<?= Helpers::e($waDemoUrl) ?>" target="_blank" rel="noopener" class="btn btn-wa btn-lg">
                     <?= Helpers::iconSvg('whatsapp', 'icon-sm') ?>
@@ -223,12 +223,25 @@ foreach ($themeModules as $tm) {
                 </ul>
 
                 <div class="compare-foot">
-                    <a href="<?= $freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis' ?>" class="btn btn-primary btn-block btn-lg">
-                        <?= Helpers::iconSvg('download', 'icon-sm') ?>
-                        Unduh Paket Gratis Sekarang
-                    </a>
-                    <?php if ($freeModule && $freeModule['download_count'] > 0): ?>
-                        <small class="dl-counter">Telah diunduh <?= number_format((int) $freeModule['download_count']) ?> kali</small>
+                    <?php if (!empty($freeWinModule)): ?>
+                        <a href="/download-gratis/<?= Helpers::e($freeWinModule['slug']) ?>" class="btn btn-primary btn-block btn-lg">
+                            <?= Helpers::iconSvg('download', 'icon-sm') ?>
+                            Unduh Installer Windows (.exe — Tanpa XAMPP)
+                        </a>
+                        <a href="<?= $freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis' ?>" class="btn btn-outline btn-block btn-sm" style="margin-top:8px;">
+                            Atau Unduh Paket Hosting cPanel (.zip)
+                        </a>
+                    <?php else: ?>
+                        <a href="<?= $freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis' ?>" class="btn btn-primary btn-block btn-lg">
+                            <?= Helpers::iconSvg('download', 'icon-sm') ?>
+                            Unduh Paket Gratis Sekarang
+                        </a>
+                    <?php endif; ?>
+                    <?php
+                    $totalFreeDl = (int) ($freeModule['download_count'] ?? 0) + (int) ($freeWinModule['download_count'] ?? 0);
+                    if ($totalFreeDl > 0):
+                    ?>
+                        <small class="dl-counter">Telah diunduh <?= number_format($totalFreeDl) ?> kali</small>
                     <?php endif; ?>
                 </div>
             </article>

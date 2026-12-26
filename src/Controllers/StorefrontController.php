@@ -20,12 +20,17 @@ class StorefrontController
         $modules = ModuleService::all(true);
 
         $freeModule = null;
+        $freeWinModule = null;
         $coreModules = [];
         $themeModules = [];
         $addonModules = [];
         foreach ($modules as $m) {
-            if ($m['category'] === 'free' && $freeModule === null) {
-                $freeModule = $m;
+            if ($m['category'] === 'free') {
+                if ($m['module_key'] === 'free_edition_win') {
+                    $freeWinModule = $m;
+                } elseif ($freeModule === null) {
+                    $freeModule = $m;
+                }
             } elseif ($m['category'] === 'core') {
                 $coreModules[] = $m;
             } elseif ($m['category'] === 'theme') {
@@ -39,6 +44,7 @@ class StorefrontController
             'pageTitle' => ($settings['brand_name'] ?? 'Operator Kit') . ' — Website & Sistem Informasi Sekolah / Madrasah (Paket Gratis + Add-on)',
             'settings' => $settings,
             'freeModule' => $freeModule,
+            'freeWinModule' => $freeWinModule,
             'coreModules' => $coreModules,
             'themeModules' => $themeModules,
             'addonModules' => $addonModules,
@@ -59,7 +65,8 @@ class StorefrontController
         if ($path) {
             ModuleService::incrementDownload($module['id']);
             $downloadName = $module['zip_original_name'] ?: ($module['recommended_zip'] ?: ('opkit-' . $module['module_key'] . '-v' . $module['version'] . '.zip'));
-            header('Content-Type: application/zip');
+            $isExe = str_ends_with(strtolower($downloadName), '.exe');
+            header('Content-Type: ' . ($isExe ? 'application/octet-stream' : 'application/zip'));
             header('Content-Disposition: attachment; filename="' . basename($downloadName) . '"');
             header('Content-Length: ' . filesize($path));
             header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -228,7 +235,8 @@ class StorefrontController
         if ($path) {
             ModuleService::incrementDownload($module['id']);
             $downloadName = $module['zip_original_name'] ?: ($module['recommended_zip'] ?: ('opkit-' . $module['module_key'] . '-v' . $module['version'] . '.zip'));
-            header('Content-Type: application/zip');
+            $isExe = str_ends_with(strtolower($downloadName), '.exe');
+            header('Content-Type: ' . ($isExe ? 'application/octet-stream' : 'application/zip'));
             header('Content-Disposition: attachment; filename="' . basename($downloadName) . '"');
             header('Content-Length: ' . filesize($path));
             header('Cache-Control: no-store, no-cache, must-revalidate');

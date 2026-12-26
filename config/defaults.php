@@ -117,6 +117,34 @@ return [
             'is_featured' => 1,
         ],
 
+        // 1B. INSTALLER WINDOWS ALL-IN-ONE (.EXE — KOMPUTER LOKAL)
+        [
+            'module_key' => 'free_edition_win',
+            'slug' => 'installer-windows-sekolahsite',
+            'name' => 'Installer Windows (.exe) — Langsung Jalan di Laptop Tanpa XAMPP',
+            'short_name' => 'Installer Windows (.exe)',
+            'category' => 'free',
+            'badge' => 'GRATIS • 1-Klik Windows',
+            'icon' => 'download',
+            'price' => 0,
+            'original_price' => null,
+            'version' => '1.0.0',
+            'recommended_zip' => 'SekolahSite-Setup-v1.0.0.exe',
+            'summary' => 'Installer Windows 1 file (.exe) berisi Paket Gratis SekolahSite lengkap yang otomatis mengekstrak aplikasi, mengunduh PHP 8.3 Portable + SSL, dan dilengkapi fitur Wi-Fi/LAN & Mode Online Internet (HTTPS) agar bisa diakses HP/perangkat lain.',
+            'description' => 'Cara termudah mencoba & menjalankan SekolahSite di komputer Windows 10/11 mana saja tanpa XAMPP/Laragon. Cukup klik dua kali SekolahSite-Setup-v1.0.0.exe, lalu klik ikon SekolahSite di Desktop — bisa langsung diakses dari HP/laptop lain di Wi-Fi sekolah maupun online lewat Internet (HTTPS gratis) dalam 1 klik!',
+            'features' => [
+                'Berisi Paket Gratis SekolahSite lengkap di dalam 1 file installer (.exe)',
+                'Otomatis mengunduh PHP 8.3 Portable resmi (windows.php.net) + sertifikat SSL & php.ini siap pakai',
+                'Akses Multi-Perangkat: siap diakses lewat Wi-Fi/LAN sekolah (192.168.x.x) + tombol Buka Firewall 1-klik',
+                'Mode Online Internet 1-Klik (Cloudflare HTTPS gratis): buat link publik & bagikan langsung ke WhatsApp',
+                'Peluncur SekolahSite.exe dengan System Tray & database SQLite otomatis — tanpa jendela CMD hitam',
+            ],
+            'changelog' => 'v1.0.0 - Installer Windows All-in-One (SekolahSite-Setup-v1.0.0.exe + SekolahSite.exe).',
+            'sort_order' => 2,
+            'is_active' => 1,
+            'is_featured' => 1,
+        ],
+
         // 2. BUNDEL 3 TEMA PREMIUM
         [
             'module_key' => 'tema_premium',
