@@ -396,11 +396,16 @@ class PaymentService
         $target = '/checkout/v1/payment';
         $method = $order['payment_method'];
 
+        $sanitizeText = static function (string $text, int $maxLen): string {
+            $clean = preg_replace('/[^A-Za-z0-9\s\.\-,]/', ' ', $text);
+            $clean = preg_replace('/\s+/', ' ', trim((string) $clean));
+            return mb_substr($clean ?: 'Produk Digital OpKit', 0, $maxLen);
+        };
+
         $lineItems = [];
         foreach ($items as $item) {
             $lineItems[] = [
-                'id' => (string) $item['module_key'],
-                'name' => mb_substr((string) $item['module_name'], 0, 64),
+                'name' => $sanitizeText((string) $item['module_name'], 50),
                 'price' => (int) $item['price'],
                 'quantity' => 1,
             ];
@@ -412,6 +417,7 @@ class PaymentService
         } elseif (str_starts_with($phone, '0')) {
             $phone = '62' . substr($phone, 1);
         }
+        $phone = substr($phone, 0, 15);
 
         $dueMinutes = max(15, min(1440, (int) SettingsService::get('payment_expiry_hours', '24') * 60));
         $returnUrl = Helpers::baseUrl('/order/' . $order['order_code']);
@@ -422,8 +428,6 @@ class PaymentService
                 'invoice_number' => $order['order_code'],
                 'currency' => 'IDR',
                 'callback_url' => $returnUrl,
-                'callback_url_cancel' => $returnUrl,
-                'auto_redirect' => true,
                 'line_items' => $lineItems,
             ],
             'payment' => [
@@ -431,9 +435,24 @@ class PaymentService
             ],
             'customer' => [
                 'id' => 'CUST-' . substr(hash('sha256', strtolower((string) $order['customer_email'])), 0, 12),
-                'name' => mb_substr((string) $order['customer_name'], 0, 50),
+                'name' => $sanitizeText((string) $order['customer_name'], 50),
                 'email' => (string) $order['customer_email'],
                 'phone' => $phone,
+            ],
+        ];
+
+        $minimalPayload = [
+            'order' => [
+                'amount' => (int) $order['total_amount'],
+                'invoice_number' => $order['order_code'],
+                'callback_url' => $returnUrl,
+            ],
+            'payment' => [
+                'payment_due_date' => $dueMinutes,
+            ],
+            'customer' => [
+                'name' => $sanitizeText((string) $order['customer_name'], 50),
+                'email' => (string) $order['customer_email'],
             ],
         ];
 
@@ -443,10 +462,13 @@ class PaymentService
             default => ['QRIS'],
         };
 
-        // Percobaan 1: filter channel sesuai pilihan pembeli; Percobaan 2 (fallback): tampilkan semua channel aktif DOKU Checkout
+        // Percobaan 1: filter channel sesuai pilihan pembeli
+        // Percobaan 2: semua channel aktif DOKU Checkout
+        // Percobaan 3: payload minimal resmi docs.doku.com
         $attempts = [
-            ['label' => 'filtered', 'types' => $methodTypes],
-            ['label' => 'all_active', 'types' => null],
+            ['label' => 'filtered', 'payload' => $basePayload, 'types' => $methodTypes],
+            ['label' => 'all_active', 'payload' => $basePayload, 'types' => null],
+            ['label' => 'minimal', 'payload' => $minimalPayload, 'types' => null],
         ];
 
         $data = [];
@@ -455,7 +477,7 @@ class PaymentService
         $lastErr = 'Gagal membuat sesi pembayaran DOKU Checkout.';
 
         foreach ($attempts as $att) {
-            $payload = $basePayload;
+            $payload = $att['payload'];
             if ($att['types'] !== null) {
                 $payload['payment']['payment_method_types'] = $att['types'];
             }
@@ -486,7 +508,17 @@ class PaymentService
                 break;
             }
 
-            $errDetail = (string) ($respBody['error']['message'] ?? $respBody['message'] ?? $res['error'] ?? ('HTTP ' . $httpCode));
+            $rawMsg = $respBody['error']['message'] ?? $respBody['message'] ?? $res['error'] ?? null;
+            if (is_array($rawMsg)) {
+                $errDetail = implode('; ', array_map(fn($v) => is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE), $rawMsg));
+            } elseif (is_scalar($rawMsg) && (string) $rawMsg !== '') {
+                $errDetail = (string) $rawMsg;
+            } elseif (!empty($respBody)) {
+                $errDetail = json_encode($respBody, JSON_UNESCAPED_UNICODE);
+            } else {
+                $errDetail = 'HTTP ' . $httpCode;
+            }
+
             $lastErr = 'DOKU (HTTP ' . $httpCode . '): ' . $errDetail;
             OrderService::logWebhook(
                 'doku_charge',
