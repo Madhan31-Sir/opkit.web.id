@@ -6,6 +6,7 @@ namespace OpKit\Controllers;
 
 use OpKit\Helpers;
 use OpKit\Services\CustomerAuthService;
+use OpKit\Services\RateLimiterService;
 use OpKit\Services\SettingsService;
 
 class CustomerAuthController
@@ -37,14 +38,24 @@ class CustomerAuthController
             Helpers::redirect('/masuk?next=' . rawurlencode($next));
         }
 
+        $email = (string) ($_POST['email'] ?? '');
+        $lockSec = RateLimiterService::lockoutRemainingSeconds('customer_login', $email);
+        if ($lockSec > 0) {
+            $mins = (int) ceil($lockSec / 60);
+            Helpers::flash('error', "Terlalu banyak percobaan login gagal. Coba lagi dalam {$mins} menit.");
+            Helpers::redirect('/masuk?tab=login&next=' . rawurlencode($next));
+        }
+
         try {
             $customer = CustomerAuthService::loginEmail(
-                (string) ($_POST['email'] ?? ''),
+                $email,
                 (string) ($_POST['password'] ?? '')
             );
+            RateLimiterService::clear('customer_login', $email);
             Helpers::flash('success', 'Selamat datang kembali, ' . $customer['name'] . '! Data Anda siap digunakan saat checkout.');
             Helpers::redirect($next);
         } catch (\Throwable $e) {
+            RateLimiterService::recordFailure('customer_login', $email);
             Helpers::flash('error', $e->getMessage());
             Helpers::redirect('/masuk?tab=login&next=' . rawurlencode($next));
         }
@@ -152,6 +163,10 @@ class CustomerAuthController
 
     public static function logout(): void
     {
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token keamanan logout tidak valid.');
+            Helpers::redirect('/akun');
+        }
         CustomerAuthService::logout();
         Helpers::flash('success', 'Anda telah keluar dari akun pembeli.');
         Helpers::redirect('/');

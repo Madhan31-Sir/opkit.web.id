@@ -73,8 +73,31 @@ class OrderService
             $subtotal += (int) $m['price'];
         }
         $totalAmount = $subtotal;
+        if ($totalAmount <= 0) {
+            throw new RuntimeException('Total tagihan pesanan tidak valid.');
+        }
 
-        $orderCode = 'OPK-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        // Validasi kepemilikan existing_license_key bila diisi agar tidak bisa membajak lisensi milik sekolah lain
+        if ($existingLicense !== '') {
+            $pdoCheck = Database::pdo();
+            $licCheck = $pdoCheck->prepare('SELECT customer_id, customer_email, status FROM licenses WHERE license_key = ? LIMIT 1');
+            $licCheck->execute([$existingLicense]);
+            $licRow = $licCheck->fetch();
+            if (!$licRow) {
+                throw new RuntimeException('License Key lama tidak ditemukan. Kosongkan kolom tersebut jika ingin menerbitkan License Key baru.');
+            }
+            if (($licRow['status'] ?? '') !== 'ACTIVE') {
+                throw new RuntimeException('License Key lama tidak aktif. Hubungi admin via WhatsApp.');
+            }
+            $emailMatches = strtolower((string) ($licRow['customer_email'] ?? '')) === strtolower($email);
+            $custMatches = $customerId !== null && (int) ($licRow['customer_id'] ?? 0) === $customerId;
+            if (!$emailMatches && !$custMatches) {
+                throw new RuntimeException('License Key lama tersebut terdaftar atas email yang berbeda. Gunakan email pemilik lisensi atau login dengan akun yang sama.');
+            }
+        }
+
+        // Entropi 48-bit (12 hex char) agar kode pesanan tidak mudah ditebak
+        $orderCode = 'OPK-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(6)));
         $now = date('Y-m-d H:i:s');
         $expiryHours = max(1, (int) SettingsService::get('payment_expiry_hours', '24'));
         $expiresAt = date('Y-m-d H:i:s', time() + ($expiryHours * 3600));
@@ -162,6 +185,7 @@ class OrderService
             ]);
 
             $pdo->commit();
+            self::grantSessionOrderAccess($orderCode);
             return self::findByCode($orderCode) ?? [];
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
@@ -209,6 +233,7 @@ class OrderService
             $waDigits = preg_replace('/[^0-9]/', '', (string) $row['customer_whatsapp']);
             $waMatch = $cDigits !== '' && strlen($cDigits) >= 6 && str_ends_with($waDigits, substr($cDigits, -8));
             if ($emailMatch || $waMatch) {
+                self::grantSessionOrderAccess((string) $row['order_code']);
                 $matched[] = self::hydrateOrder($row);
             }
         }
@@ -248,12 +273,16 @@ class OrderService
 
             $licenseKey = null;
 
-            // Jika pembeli menyertakan License Key lama (upgrade add-on), gabungkan modul ke lisensi tersebut
+            // Jika pembeli menyertakan License Key lama (upgrade add-on), gabungkan modul ke lisensi tersebut HANYA jika pemiliknya cocok
             if (!empty($order['existing_license_key'])) {
                 $licStmt = $pdo->prepare('SELECT * FROM licenses WHERE license_key = ? LIMIT 1');
                 $licStmt->execute([$order['existing_license_key']]);
                 $existingLic = $licStmt->fetch();
-                if ($existingLic) {
+                $ownerMatch = $existingLic && (
+                    strtolower((string) ($existingLic['customer_email'] ?? '')) === strtolower((string) $order['customer_email'])
+                    || (!empty($order['customer_id']) && (int) ($existingLic['customer_id'] ?? 0) === (int) $order['customer_id'])
+                );
+                if ($ownerMatch) {
                     $licenseKey = $existingLic['license_key'];
                     $currentMods = json_decode((string) $existingLic['modules_json'], true);
                     if (!is_array($currentMods)) {
@@ -452,22 +481,29 @@ class OrderService
                 $themes[] = 'klasik';
                 $themes[] = 'minimalis';
                 $themes[] = 'futuristik';
+                $modules[] = 'tema_klasik';
+                $modules[] = 'tema_minimalis';
+                $modules[] = 'tema_futuristik';
                 continue;
             }
             if ($k === 'tema_klasik') {
                 $themes[] = 'klasik';
+                $modules[] = 'tema_klasik';
                 continue;
             }
             if ($k === 'tema_minimalis') {
                 $themes[] = 'minimalis';
+                $modules[] = 'tema_minimalis';
                 continue;
             }
             if ($k === 'tema_futuristik') {
                 $themes[] = 'futuristik';
+                $modules[] = 'tema_futuristik';
                 continue;
             }
             if (str_starts_with($k, 'tema_')) {
                 $themes[] = substr($k, 5);
+                $modules[] = $k;
                 continue;
             }
 
@@ -523,10 +559,78 @@ class OrderService
         return false;
     }
 
+    public static function grantSessionOrderAccess(string $orderCode): void
+    {
+        Helpers::startSecureSession();
+        $code = strtoupper(trim($orderCode));
+        if ($code === '') {
+            return;
+        }
+        $list = is_array($_SESSION['owned_orders'] ?? null) ? $_SESSION['owned_orders'] : [];
+        if (!in_array($code, $list, true)) {
+            $list[] = $code;
+            if (count($list) > 30) {
+                $list = array_slice($list, -30);
+            }
+            $_SESSION['owned_orders'] = $list;
+        }
+    }
+
+    public static function canCurrentVisitorAccessOrder(array $order): bool
+    {
+        if (Helpers::isAdminLoggedIn()) {
+            return true;
+        }
+
+        Helpers::startSecureSession();
+        $code = strtoupper((string) ($order['order_code'] ?? ''));
+        $owned = is_array($_SESSION['owned_orders'] ?? null) ? $_SESSION['owned_orders'] : [];
+        if ($code !== '' && in_array($code, $owned, true)) {
+            return true;
+        }
+
+        $customer = CustomerAuthService::current();
+        if ($customer) {
+            if (!empty($order['customer_id']) && (int) $order['customer_id'] === (int) $customer['id']) {
+                return true;
+            }
+            if (strtolower((string) ($order['customer_email'] ?? '')) === strtolower((string) ($customer['email'] ?? ''))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function appSecret(): string
+    {
+        $secret = trim(SettingsService::get('app_secret'));
+        if ($secret === '') {
+            $secret = bin2hex(random_bytes(32));
+            SettingsService::setMany(['app_secret' => $secret]);
+        }
+        return $secret;
+    }
+
     public static function makeDownloadSignature(array $licenseRow, string $moduleKey, string $boundDomain = ''): string
     {
         $payload = strtoupper((string) $licenseRow['license_key']) . '|' . strtolower(trim($moduleKey)) . '|' . self::normalizeDomain($boundDomain);
-        return hash_hmac('sha256', $payload, (string) $licenseRow['created_at']);
+        return hash_hmac('sha256', $payload, self::appSecret() . '|' . (string) $licenseRow['created_at']);
+    }
+
+    public static function verifyDownloadSignature(array $licenseRow, string $moduleKey, string $boundDomain, string $sig): bool
+    {
+        if ($sig === '') {
+            return false;
+        }
+        $payloadNew = strtoupper((string) $licenseRow['license_key']) . '|' . strtolower(trim($moduleKey)) . '|' . self::normalizeDomain($boundDomain);
+        $expectedStrong = hash_hmac('sha256', $payloadNew, self::appSecret() . '|' . (string) $licenseRow['created_at']);
+        $expectedPrev = hash_hmac('sha256', $payloadNew, (string) $licenseRow['created_at']);
+        $expectedLegacy = hash_hmac('sha256', (string) $licenseRow['license_key'] . '|' . strtolower(trim($moduleKey)), (string) $licenseRow['created_at']);
+
+        return hash_equals($expectedStrong, $sig)
+            || hash_equals($expectedPrev, $sig)
+            || hash_equals($expectedLegacy, $sig);
     }
 
     /**

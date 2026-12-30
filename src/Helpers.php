@@ -80,11 +80,49 @@ class Helpers
         return trim((string) $text, '_') ?: 'modul_' . time();
     }
 
+    public static function startSecureSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['SERVER_PORT'] ?? null) == 443)
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_strict_mode', '1');
+
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => '/',
+            'domain' => '',
+            'secure' => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+
+        session_start();
+    }
+
+    public static function sendSecurityHeaders(bool $noStore = false): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+        if ($noStore) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+        }
+    }
+
     public static function csrfToken(): string
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
+        self::startSecureSession();
         if (empty($_SESSION['_csrf_token'])) {
             $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
         }
@@ -93,18 +131,14 @@ class Helpers
 
     public static function verifyCsrf(?string $token): bool
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
+        self::startSecureSession();
         $expected = (string) ($_SESSION['_csrf_token'] ?? '');
         return $expected !== '' && is_string($token) && hash_equals($expected, $token);
     }
 
     public static function flash(string $key, mixed $value = null): mixed
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
+        self::startSecureSession();
         if ($value !== null) {
             $_SESSION['_flash'][$key] = $value;
             return null;
@@ -151,16 +185,34 @@ class Helpers
 
     public static function isAdminLoggedIn(): bool
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
+        self::startSecureSession();
+        if (empty($_SESSION['admin_id'])) {
+            return false;
         }
-        return !empty($_SESSION['admin_id']);
+
+        // Batas waktu tidak aktif (idle timeout) 60 menit
+        $lastActive = (int) ($_SESSION['admin_last_active'] ?? 0);
+        if ($lastActive > 0 && (time() - $lastActive) > 3600) {
+            unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_email'], $_SESSION['admin_last_active'], $_SESSION['admin_ua_hash']);
+            return false;
+        }
+
+        // Validasi fingerprint User-Agent untuk mencegah session hijacking sederhana
+        $uaHash = hash('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+        if (!empty($_SESSION['admin_ua_hash']) && !hash_equals((string) $_SESSION['admin_ua_hash'], $uaHash)) {
+            unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_email'], $_SESSION['admin_last_active'], $_SESSION['admin_ua_hash']);
+            return false;
+        }
+
+        $_SESSION['admin_last_active'] = time();
+        return true;
     }
 
     public static function requireAdmin(): void
     {
+        self::sendSecurityHeaders(true);
         if (!self::isAdminLoggedIn()) {
-            self::flash('error', 'Silakan login terlebih dahulu untuk mengakses Admin Panel.');
+            self::flash('error', 'Sesi admin berakhir atau belum login. Silakan masuk kembali.');
             self::redirect('/admin/login');
         }
     }

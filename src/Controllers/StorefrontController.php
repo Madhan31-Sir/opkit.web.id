@@ -164,6 +164,11 @@ class StorefrontController
             return;
         }
 
+        if (!OrderService::canCurrentVisitorAccessOrder($order)) {
+            Helpers::flash('error', 'Untuk melindungi data & License Key Anda, silakan verifikasi Email atau Nomor WhatsApp pesanan Anda terlebih dahulu.');
+            Helpers::redirect('/cek-pesanan?q=' . rawurlencode($order['order_code']));
+        }
+
         if ($order['status'] === 'PENDING') {
             $synced = match ($order['payment_provider']) {
                 'doku' => PaymentService::syncDokuStatus($order),
@@ -190,6 +195,14 @@ class StorefrontController
         if (!$order) {
             Helpers::json(['ok' => false, 'message' => 'Order not found'], 404);
         }
+        if (!OrderService::canCurrentVisitorAccessOrder($order)) {
+            Helpers::json(['ok' => false, 'message' => 'Forbidden'], 403);
+        }
+        if (!OrderService::canCurrentVisitorAccessOrder($order)) {
+            Helpers::flash('error', 'Untuk melindungi data & License Key Anda, silakan verifikasi Email atau Nomor WhatsApp pesanan Anda terlebih dahulu.');
+            Helpers::redirect('/cek-pesanan?q=' . rawurlencode($order['order_code']));
+        }
+
         if ($order['status'] === 'PENDING') {
             $synced = match ($order['payment_provider']) {
                 'doku' => PaymentService::syncDokuStatus($order),
@@ -213,7 +226,11 @@ class StorefrontController
     public static function downloadModule(string $orderCode, int $moduleId): void
     {
         $order = OrderService::findByCode($orderCode);
-        if (!$order || $order['status'] !== 'PAID') {
+        if (!$order || !OrderService::canCurrentVisitorAccessOrder($order)) {
+            http_response_code(403);
+            exit('Akses ditolak. Silakan login akun pembeli atau verifikasi pesanan Anda di /cek-pesanan terlebih dahulu.');
+        }
+        if ($order['status'] !== 'PAID') {
             http_response_code(403);
             exit('Akses unduhan hanya tersedia untuk pesanan dengan status LUNAS (PAID).');
         }
@@ -353,10 +370,8 @@ class StorefrontController
             exit("Lisensi terikat ke domain {$boundDomain}, tidak dapat diunduh untuk {$reqDomain}.");
         }
 
-        // Validasi HMAC signature (mendukung format baru dengan domain maupun format lama)
-        $expectedNew = OrderService::makeDownloadSignature($lic, $moduleKey, $boundDomain);
-        $expectedLegacy = hash_hmac('sha256', $lic['license_key'] . '|' . $moduleKey, (string) $lic['created_at']);
-        if (!hash_equals($expectedNew, $sig) && !hash_equals($expectedLegacy, $sig)) {
+        // Validasi HMAC signature (256-bit app_secret + kompatibilitas mundur)
+        if (!OrderService::verifyDownloadSignature($lic, $moduleKey, $boundDomain, $sig)) {
             http_response_code(403);
             exit('Signature unduhan tidak valid atau sudah kadaluarsa. Silakan klik Cek Lisensi ulang.');
         }

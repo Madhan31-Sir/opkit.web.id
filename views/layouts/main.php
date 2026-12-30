@@ -124,7 +124,6 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
                 <li><a href="/cek-pesanan">Cek Pesanan &amp; Unduh .zip</a></li>
                 <li><a href="/kebijakan-privasi">Kebijakan Privasi</a></li>
                 <li><a href="/syarat-ketentuan">Syarat &amp; Ketentuan</a></li>
-                <li><a href="/admin">Portal Admin</a></li>
             </ul>
         </div>
 

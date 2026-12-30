@@ -12,6 +12,7 @@ $flashError = Helpers::flash('error');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
     <title><?= Helpers::e($pageTitle ?? 'Admin Panel — Operator Kit') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +43,7 @@ $flashError = Helpers::flash('error');
         <div class="admin-sidebar-foot">
             <a href="/" target="_blank" class="btn btn-outline-light btn-sm btn-block">Lihat Website Publik &nearr;</a>
             <form method="POST" action="/admin/logout" style="margin-top: 8px;">
+                <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">
                 <button type="submit" class="btn btn-danger-soft btn-sm btn-block">Keluar</button>
             </form>
         </div>
@@ -59,6 +61,11 @@ $flashError = Helpers::flash('error');
         </header>
 
         <div class="admin-content">
+            <?php if (!empty($_SESSION['admin_default_pw_warn'])): ?>
+                <div class="alert alert-error">
+                    <strong>Peringatan Keamanan:</strong> Anda masih memakai password admin bawaan! Segera ganti email/password admin di <a href="/admin/settings" style="color:inherit;text-decoration:underline;">Pengaturan &rarr; Keamanan Akun Admin</a>.
+                </div>
+            <?php endif; ?>
             <?php if ($flashSuccess): ?>
                 <div class="alert alert-success"><?= Helpers::e((string) $flashSuccess) ?></div>
             <?php endif; ?>

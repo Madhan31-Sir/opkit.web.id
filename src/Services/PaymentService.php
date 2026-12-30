@@ -127,7 +127,7 @@ class PaymentService
         $remoteStatus = strtoupper((string) $res['body']['data']['status']);
         $paidAmount = (int) round((float) ($res['body']['data']['amount'] ?? 0));
         if ($remoteStatus === 'PAID') {
-            if ($paidAmount > 0 && $paidAmount !== (int) $order['total_amount']) {
+            if ($paidAmount <= 0 || $paidAmount < (int) $order['total_amount']) {
                 OrderService::logWebhook('tripay_sync', $order['order_code'], 400, json_encode($res['body']), "Nominal tidak cocok: {$paidAmount} vs {$order['total_amount']}");
                 return 'PENDING';
             }
@@ -173,7 +173,7 @@ class PaymentService
         $grossAmount = (int) round((float) ($res['body']['gross_amount'] ?? 0));
 
         if (in_array($txStatus, ['settlement', 'capture'], true) && ($fraudStatus === '' || $fraudStatus === 'accept')) {
-            if ($grossAmount > 0 && $grossAmount !== (int) $order['total_amount']) {
+            if ($grossAmount <= 0 || $grossAmount !== (int) $order['total_amount']) {
                 OrderService::logWebhook('midtrans_sync', $order['order_code'], 400, json_encode($res['body']), "Nominal tidak cocok: {$grossAmount} vs {$order['total_amount']}");
                 return 'PENDING';
             }
@@ -327,7 +327,7 @@ class PaymentService
         $paidAmount = (int) round((float) ($body['order']['amount'] ?? 0));
 
         if ($txStatus === 'SUCCESS') {
-            if ($paidAmount > 0 && $paidAmount !== (int) $order['total_amount']) {
+            if ($paidAmount <= 0 || $paidAmount !== (int) $order['total_amount']) {
                 OrderService::logWebhook('doku_sync', $order['order_code'], 400, json_encode($body), "Nominal tidak cocok: {$paidAmount} vs {$order['total_amount']}");
                 return 'PENDING';
             }

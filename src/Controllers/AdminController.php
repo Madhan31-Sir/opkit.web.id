@@ -9,12 +9,14 @@ use OpKit\Helpers;
 use OpKit\Services\ModuleService;
 use OpKit\Services\OrderService;
 use OpKit\Services\PaymentService;
+use OpKit\Services\RateLimiterService;
 use OpKit\Services\SettingsService;
 
 class AdminController
 {
     public static function loginForm(): void
     {
+        Helpers::sendSecurityHeaders(true);
         if (Helpers::isAdminLoggedIn()) {
             Helpers::redirect('/admin');
         }
@@ -26,6 +28,7 @@ class AdminController
 
     public static function loginSubmit(): void
     {
+        Helpers::sendSecurityHeaders(true);
         if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
             Helpers::flash('error', 'Token keamanan tidak valid. Silakan coba lagi.');
             Helpers::redirect('/admin/login');
@@ -34,23 +37,43 @@ class AdminController
         $email = trim((string) ($_POST['email'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
 
+        $lockSec = RateLimiterService::lockoutRemainingSeconds('admin_login', $email);
+        if ($lockSec > 0) {
+            $mins = (int) ceil($lockSec / 60);
+            Helpers::flash('error', "Terlalu banyak percobaan login gagal. Coba lagi dalam {$mins} menit.");
+            Helpers::redirect('/admin/login');
+        }
+
         $pdo = Database::pdo();
         $stmt = $pdo->prepare('SELECT * FROM admins WHERE LOWER(email) = LOWER(?) LIMIT 1');
         $stmt->execute([$email]);
         $admin = $stmt->fetch();
 
-        if (!$admin || !password_verify($password, (string) $admin['password_hash'])) {
+        // Konstanta hash dummy untuk mencegah timing side-channel bila email tidak ditemukan
+        $dummyHash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+        $valid = $admin
+            ? password_verify($password, (string) $admin['password_hash'])
+            : (password_verify($password, $dummyHash) && false);
+
+        if (!$admin || !$valid) {
+            RateLimiterService::recordFailure('admin_login', $email);
+            usleep(250000); // Perlambat brute-force
             Helpers::flash('error', 'Email atau password admin salah.');
             Helpers::redirect('/admin/login');
         }
 
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
+        RateLimiterService::clear('admin_login', $email);
+        Helpers::startSecureSession();
         session_regenerate_id(true);
         $_SESSION['admin_id'] = (int) $admin['id'];
         $_SESSION['admin_name'] = (string) $admin['name'];
         $_SESSION['admin_email'] = (string) $admin['email'];
+        $_SESSION['admin_last_active'] = time();
+        $_SESSION['admin_ua_hash'] = hash('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+        $_SESSION['admin_default_pw_warn'] = password_verify(
+            (string) (Database::config()['admin']['default_password'] ?? 'opkit12345'),
+            (string) $admin['password_hash']
+        );
 
         Helpers::flash('success', 'Selamat datang kembali, ' . $admin['name'] . '!');
         Helpers::redirect('/admin');
@@ -58,10 +81,20 @@ class AdminController
 
     public static function logout(): void
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
+        Helpers::startSecureSession();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token keamanan logout tidak valid.');
+            Helpers::redirect('/admin');
         }
-        unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_email']);
+        unset(
+            $_SESSION['admin_id'],
+            $_SESSION['admin_name'],
+            $_SESSION['admin_email'],
+            $_SESSION['admin_last_active'],
+            $_SESSION['admin_ua_hash'],
+            $_SESSION['admin_default_pw_warn']
+        );
+        session_regenerate_id(true);
         Helpers::flash('success', 'Anda telah keluar dari Admin Panel.');
         Helpers::redirect('/admin/login');
     }
@@ -389,16 +422,44 @@ class AdminController
 
         SettingsService::setMany($updates);
 
-        // Optional: update admin password
+        // Optional: update email/password admin (wajib verifikasi password saat ini)
+        $newEmail = strtolower(trim((string) ($_POST['new_admin_email'] ?? '')));
         $newPass = (string) ($_POST['new_admin_password'] ?? '');
-        if ($newPass !== '') {
-            if (strlen($newPass) < 8) {
-                Helpers::flash('error', 'Pengaturan toko disimpan, tetapi password admin baru minimal 8 karakter.');
+        $currentPass = (string) ($_POST['current_admin_password'] ?? '');
+        $currentEmail = strtolower((string) ($_SESSION['admin_email'] ?? ''));
+        $wantsCredChange = ($newPass !== '') || ($newEmail !== '' && $newEmail !== $currentEmail);
+
+        if ($wantsCredChange) {
+            $pdo = Database::pdo();
+            $admStmt = $pdo->prepare('SELECT * FROM admins WHERE id = ? LIMIT 1');
+            $admStmt->execute([(int) $_SESSION['admin_id']]);
+            $admRow = $admStmt->fetch();
+
+            if (!$admRow || $currentPass === '' || !password_verify($currentPass, (string) $admRow['password_hash'])) {
+                Helpers::flash('error', 'Pengaturan toko disimpan, tetapi perubahan email/password admin ditolak karena Password Admin Saat Ini salah atau kosong.');
                 Helpers::redirect('/admin/settings');
             }
-            $pdo = Database::pdo();
-            $stmt = $pdo->prepare('UPDATE admins SET password_hash = ?, updated_at = ? WHERE id = ?');
-            $stmt->execute([password_hash($newPass, PASSWORD_DEFAULT), date('Y-m-d H:i:s'), (int) $_SESSION['admin_id']]);
+
+            if ($newEmail !== '' && !filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {
+                Helpers::flash('error', 'Pengaturan toko disimpan, tetapi format Email Admin baru tidak valid.');
+                Helpers::redirect('/admin/settings');
+            }
+
+            if ($newPass !== '' && strlen($newPass) < 10) {
+                Helpers::flash('error', 'Pengaturan toko disimpan, tetapi password admin baru minimal 10 karakter agar kuat.');
+                Helpers::redirect('/admin/settings');
+            }
+
+            $finalEmail = $newEmail !== '' ? $newEmail : (string) $admRow['email'];
+            $finalHash = $newPass !== '' ? password_hash($newPass, PASSWORD_DEFAULT) : (string) $admRow['password_hash'];
+
+            $updAdm = $pdo->prepare('UPDATE admins SET email = ?, password_hash = ?, updated_at = ? WHERE id = ?');
+            $updAdm->execute([$finalEmail, $finalHash, date('Y-m-d H:i:s'), (int) $_SESSION['admin_id']]);
+            $_SESSION['admin_email'] = $finalEmail;
+            if ($newPass !== '') {
+                $_SESSION['admin_default_pw_warn'] = false;
+            }
+            session_regenerate_id(true);
         }
 
         Helpers::flash('success', 'Pengaturan toko, WhatsApp, dan Payment Gateway berhasil disimpan.');

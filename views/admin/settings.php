@@ -176,9 +176,20 @@ $tripayQris = $settings['tripay_qris_channel'] ?? 'QRIS2';
 
     <div class="admin-panel-card" style="margin-top:20px;">
         <h3>Keamanan Akun Admin</h3>
-        <div class="form-group" style="max-width:420px; margin-top:10px;">
-            <label for="new_admin_password">Ganti Password Admin (Opsional, minimal 8 karakter)</label>
-            <input type="password" id="new_admin_password" name="new_admin_password" placeholder="Kosongkan jika tidak ingin mengganti password">
+        <p class="field-help" style="margin-bottom:14px;">Demi keamanan, ubah email &amp; password default admin Anda. Untuk mengubah keduanya, wajib masukkan <strong>Password Admin Saat Ini</strong>.</p>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="new_admin_email">Email Login Admin</label>
+                <input type="email" id="new_admin_email" name="new_admin_email" value="<?= Helpers::e((string) ($_SESSION['admin_email'] ?? '')) ?>" placeholder="email-pribadi-anda@domain.com">
+            </div>
+            <div class="form-group">
+                <label for="current_admin_password">Password Admin Saat Ini (Wajib jika ubah email/password)</label>
+                <input type="password" id="current_admin_password" name="current_admin_password" autocomplete="current-password" placeholder="Masukkan password saat ini">
+            </div>
+        </div>
+        <div class="form-group" style="max-width:460px;">
+            <label for="new_admin_password">Password Admin Baru (Opsional, minimal 10 karakter)</label>
+            <input type="password" id="new_admin_password" name="new_admin_password" autocomplete="new-password" placeholder="Kosongkan jika tidak ingin mengganti password">
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
             <button type="submit" class="btn btn-primary">Simpan Semua Pengaturan</button>

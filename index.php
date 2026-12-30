@@ -6,10 +6,6 @@ declare(strict_types=1);
 $defaults = require __DIR__ . '/config/defaults.php';
 date_default_timezone_set($defaults['app']['timezone'] ?? 'Asia/Jakarta');
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
-
 // Simple PSR-4 Autoloader untuk namespace OpKit\
 spl_autoload_register(function (string $class): void {
     $prefix = 'OpKit\\';
@@ -29,6 +25,9 @@ use OpKit\Controllers\StorefrontController;
 use OpKit\Controllers\WebhookController;
 use OpKit\Database;
 use OpKit\Helpers;
+
+Helpers::startSecureSession();
+Helpers::sendSecurityHeaders(false);
 
 // Pastikan database & tabel awal siap
 Database::pdo();

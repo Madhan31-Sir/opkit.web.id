@@ -227,6 +227,16 @@ class Database
             )
         ");
 
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                id {$autoInc},
+                scope VARCHAR(30) NOT NULL,
+                ip_address VARCHAR(64) NOT NULL,
+                identifier VARCHAR(160) NULL,
+                attempted_at INT NOT NULL
+            )
+        ");
+
         self::ensureColumn($pdo, $driver, 'orders', 'customer_id', 'INT NULL');
         self::ensureColumn($pdo, $driver, 'licenses', 'customer_id', 'INT NULL');
         self::ensureColumn($pdo, $driver, 'modules', 'external_download_url', 'VARCHAR(500) NULL');
@@ -300,6 +310,7 @@ class Database
                 'tripay_qris_channel' => $cfg['payment']['tripay']['qris_channel'] ?? 'QRIS2',
                 'doku_client_id' => $cfg['payment']['doku']['client_id'] ?? '',
                 'doku_secret_key' => $cfg['payment']['doku']['secret_key'] ?? '',
+                'app_secret' => bin2hex(random_bytes(32)),
                 'google_client_id' => $cfg['oauth']['google_client_id'] ?? '',
                 'google_client_secret' => $cfg['oauth']['google_client_secret'] ?? '',
             ];

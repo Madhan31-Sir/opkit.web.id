@@ -20,6 +20,7 @@ use OpKit\Helpers;
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <a href="/checkout" class="btn btn-primary btn-sm">Beli Paket / Add-on</a>
             <form method="POST" action="/keluar">
+                <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">
                 <button type="submit" class="btn btn-outline btn-sm">Keluar</button>
             </form>
         </div>

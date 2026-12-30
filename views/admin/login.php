@@ -11,6 +11,7 @@ $flashError = Helpers::flash('error');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
     <title>Login Admin — <?= Helpers::e($brandName) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,11 +44,11 @@ $flashError = Helpers::flash('error');
             <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">
             <div class="form-group">
                 <label for="email">Email Admin</label>
-                <input type="email" id="email" name="email" required placeholder="admin@opkit.web.id" value="admin@opkit.web.id">
+                <input type="email" id="email" name="email" required autocomplete="username" placeholder="Masukkan email admin">
             </div>
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" name="password" required placeholder="Masukkan password admin">
+                <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Masukkan password admin">
             </div>
             <button type="submit" class="btn btn-primary btn-block">Masuk Admin Panel</button>
         </form>

@@ -26,9 +26,14 @@ class WebhookController
             Helpers::redirect('/cek-pesanan');
         }
 
-        if ($order['payment_provider'] !== 'simulation') {
-            Helpers::flash('error', 'Simulasi hanya tersedia untuk transaksi dalam mode Simulasi/Sandbox.');
+        if ($order['payment_provider'] !== 'simulation' || PaymentService::activeProvider() !== 'simulation') {
+            Helpers::flash('error', 'Simulasi tidak diizinkan saat toko sedang menggunakan payment gateway aktif.');
             Helpers::redirect('/order/' . rawurlencode($orderCode));
+        }
+
+        if (!OrderService::canCurrentVisitorAccessOrder($order)) {
+            Helpers::flash('error', 'Akses simulasi ditolak.');
+            Helpers::redirect('/cek-pesanan');
         }
 
         try {
@@ -68,7 +73,15 @@ class WebhookController
 
         if (in_array($txStatus, ['settlement', 'capture'], true) && $fraudStatus === 'accept') {
             $order = OrderService::findByCode($orderCode);
-            if ($order && $grossAmount > 0 && $grossAmount !== (int) $order['total_amount']) {
+            if (!$order) {
+                OrderService::logWebhook('midtrans', $orderCode, 404, $raw, 'Order tidak ditemukan');
+                Helpers::json(['message' => 'Order not found'], 404);
+            }
+            if ($order['payment_provider'] !== 'midtrans') {
+                OrderService::logWebhook('midtrans', $orderCode, 400, $raw, 'Provider mismatch: ' . $order['payment_provider']);
+                Helpers::json(['message' => 'Provider mismatch'], 400);
+            }
+            if ($grossAmount <= 0 || $grossAmount !== (int) $order['total_amount']) {
                 OrderService::logWebhook('midtrans', $orderCode, 400, $raw, "Nominal tidak cocok: {$grossAmount} vs {$order['total_amount']}");
                 Helpers::json(['message' => 'Amount mismatch'], 400);
             }
@@ -117,7 +130,15 @@ class WebhookController
 
         if ($status === 'PAID') {
             $order = OrderService::findByCode($orderCode);
-            if ($order && $paidAmount > 0 && $paidAmount < (int) $order['total_amount']) {
+            if (!$order) {
+                OrderService::logWebhook('tripay', $orderCode, 404, $raw, 'Order tidak ditemukan');
+                Helpers::json(['success' => false, 'message' => 'Order not found'], 404);
+            }
+            if ($order['payment_provider'] !== 'tripay') {
+                OrderService::logWebhook('tripay', $orderCode, 400, $raw, 'Provider mismatch: ' . $order['payment_provider']);
+                Helpers::json(['success' => false, 'message' => 'Provider mismatch'], 400);
+            }
+            if ($paidAmount <= 0 || $paidAmount < (int) $order['total_amount']) {
                 OrderService::logWebhook('tripay', $orderCode, 400, $raw, "Nominal kurang: {$paidAmount} vs {$order['total_amount']}");
                 Helpers::json(['success' => false, 'message' => 'Amount mismatch'], 400);
             }
@@ -166,7 +187,15 @@ class WebhookController
 
         if ($txStatus === 'SUCCESS') {
             $order = OrderService::findByCode($orderCode);
-            if ($order && $paidAmount > 0 && $paidAmount !== (int) $order['total_amount']) {
+            if (!$order) {
+                OrderService::logWebhook('doku', $orderCode, 404, $raw, 'Order tidak ditemukan');
+                Helpers::json(['message' => 'Order not found'], 404);
+            }
+            if ($order['payment_provider'] !== 'doku') {
+                OrderService::logWebhook('doku', $orderCode, 400, $raw, 'Provider mismatch: ' . $order['payment_provider']);
+                Helpers::json(['message' => 'Provider mismatch'], 400);
+            }
+            if ($paidAmount <= 0 || $paidAmount !== (int) $order['total_amount']) {
                 OrderService::logWebhook('doku', $orderCode, 400, $raw, "Nominal tidak cocok: {$paidAmount} vs {$order['total_amount']}");
                 Helpers::json(['message' => 'Amount mismatch'], 400);
             }
