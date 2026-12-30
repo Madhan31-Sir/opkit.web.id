@@ -165,9 +165,12 @@ class StorefrontController
         }
 
         if ($order['status'] === 'PENDING') {
-            $synced = $order['payment_provider'] === 'tripay'
-                ? PaymentService::syncTripayStatus($order)
-                : ($order['payment_provider'] === 'midtrans' ? PaymentService::syncMidtransStatus($order) : null);
+            $synced = match ($order['payment_provider']) {
+                'doku' => PaymentService::syncDokuStatus($order),
+                'tripay' => PaymentService::syncTripayStatus($order),
+                'midtrans' => PaymentService::syncMidtransStatus($order),
+                default => null,
+            };
             if ($synced !== null && $synced !== 'PENDING') {
                 $order = OrderService::findByCode($orderCode) ?? $order;
             }
@@ -188,9 +191,12 @@ class StorefrontController
             Helpers::json(['ok' => false, 'message' => 'Order not found'], 404);
         }
         if ($order['status'] === 'PENDING') {
-            $synced = $order['payment_provider'] === 'tripay'
-                ? PaymentService::syncTripayStatus($order)
-                : ($order['payment_provider'] === 'midtrans' ? PaymentService::syncMidtransStatus($order) : null);
+            $synced = match ($order['payment_provider']) {
+                'doku' => PaymentService::syncDokuStatus($order),
+                'tripay' => PaymentService::syncTripayStatus($order),
+                'midtrans' => PaymentService::syncMidtransStatus($order),
+                default => null,
+            };
             if ($synced !== null && $synced !== 'PENDING') {
                 $order = OrderService::findByCode($orderCode) ?? $order;
             }

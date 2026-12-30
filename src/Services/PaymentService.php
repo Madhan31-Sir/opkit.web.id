@@ -41,12 +41,16 @@ class PaymentService
     public static function activeProvider(): string
     {
         $p = SettingsService::get('payment_provider', 'tripay');
-        return in_array($p, ['tripay', 'midtrans', 'simulation'], true) ? $p : 'tripay';
+        return in_array($p, ['doku', 'tripay', 'midtrans', 'simulation'], true) ? $p : 'tripay';
     }
 
     public static function isReady(): bool
     {
         $provider = self::activeProvider();
+        if ($provider === 'doku') {
+            return trim(SettingsService::get('doku_client_id')) !== ''
+                && trim(SettingsService::get('doku_secret_key')) !== '';
+        }
         if ($provider === 'tripay') {
             return trim(SettingsService::get('tripay_api_key')) !== ''
                 && trim(SettingsService::get('tripay_private_key')) !== ''
@@ -62,6 +66,15 @@ class PaymentService
     {
         $provider = self::activeProvider();
         $method = $order['payment_method'];
+
+        if ($provider === 'doku') {
+            $clientId = trim(SettingsService::get('doku_client_id'));
+            $secretKey = trim(SettingsService::get('doku_secret_key'));
+            if ($clientId === '' || $secretKey === '') {
+                throw new RuntimeException('Pembayaran otomatis DOKU belum dikonfigurasi oleh admin. Silakan isi Client ID dan Secret Key DOKU di /admin/settings, atau hubungi admin melalui WhatsApp.');
+            }
+            return self::createDokuTransaction($order, $items, $clientId, $secretKey);
+        }
 
         if ($provider === 'tripay') {
             $apiKey = trim(SettingsService::get('tripay_api_key'));
@@ -112,7 +125,12 @@ class PaymentService
         }
 
         $remoteStatus = strtoupper((string) $res['body']['data']['status']);
+        $paidAmount = (int) round((float) ($res['body']['data']['amount'] ?? 0));
         if ($remoteStatus === 'PAID') {
+            if ($paidAmount > 0 && $paidAmount !== (int) $order['total_amount']) {
+                OrderService::logWebhook('tripay_sync', $order['order_code'], 400, json_encode($res['body']), "Nominal tidak cocok: {$paidAmount} vs {$order['total_amount']}");
+                return 'PENDING';
+            }
             OrderService::markAsPaid($order['order_code'], 'tripay_sync', $reference);
             return 'PAID';
         }
@@ -152,8 +170,13 @@ class PaymentService
         $txStatus = strtolower((string) ($res['body']['transaction_status'] ?? ''));
         $fraudStatus = strtolower((string) ($res['body']['fraud_status'] ?? 'accept'));
         $txId = (string) ($res['body']['transaction_id'] ?? '');
+        $grossAmount = (int) round((float) ($res['body']['gross_amount'] ?? 0));
 
         if (in_array($txStatus, ['settlement', 'capture'], true) && ($fraudStatus === '' || $fraudStatus === 'accept')) {
+            if ($grossAmount > 0 && $grossAmount !== (int) $order['total_amount']) {
+                OrderService::logWebhook('midtrans_sync', $order['order_code'], 400, json_encode($res['body']), "Nominal tidak cocok: {$grossAmount} vs {$order['total_amount']}");
+                return 'PENDING';
+            }
             OrderService::markAsPaid($order['order_code'], 'midtrans_sync', $txId ?: null);
             return 'PAID';
         }
@@ -209,6 +232,308 @@ class PaymentService
         }
 
         return ['ok' => false, 'message' => "Gagal menghubungi Midtrans ({$envLabel}, HTTP {$httpCode}): {$msg}"];
+    }
+
+    /**
+     * DOKU Checkout v1: Generate HMAC-SHA256 signature sesuai spesifikasi resmi DOKU
+     */
+    public static function buildDokuSignature(
+        string $clientId,
+        string $requestId,
+        string $timestamp,
+        string $requestTarget,
+        string $secretKey,
+        ?string $rawBody = null
+    ): array {
+        $lines = [
+            'Client-Id:' . $clientId,
+            'Request-Id:' . $requestId,
+            'Request-Timestamp:' . $timestamp,
+            'Request-Target:' . $requestTarget,
+        ];
+        $digest = null;
+        if ($rawBody !== null) {
+            $digest = base64_encode(hash('sha256', $rawBody, true));
+            $lines[] = 'Digest:' . $digest;
+        }
+        $component = implode("\n", $lines);
+        $sig = 'HMACSHA256=' . base64_encode(hash_hmac('sha256', $component, $secretKey, true));
+
+        return [
+            'digest' => $digest,
+            'signature' => $sig,
+        ];
+    }
+
+    /**
+     * Verifikasi signature Webhook Notifikasi DOKU (POST /api/webhook/doku)
+     */
+    public static function verifyDokuSignature(
+        string $rawBody,
+        string $headerSignature,
+        string $headerClientId,
+        string $headerRequestId,
+        string $headerTimestamp,
+        string $requestTarget = '/api/webhook/doku'
+    ): bool {
+        $secretKey = trim(SettingsService::get('doku_secret_key'));
+        $configuredClientId = trim(SettingsService::get('doku_client_id'));
+        if ($secretKey === '' || $headerSignature === '' || $headerClientId === '' || $headerRequestId === '' || $headerTimestamp === '') {
+            return false;
+        }
+        if ($configuredClientId !== '' && !hash_equals($configuredClientId, $headerClientId)) {
+            return false;
+        }
+
+        $calc = self::buildDokuSignature($headerClientId, $headerRequestId, $headerTimestamp, $requestTarget, $secretKey, $rawBody);
+        $expectedFull = $calc['signature'];
+        $expectedRaw = substr($expectedFull, strlen('HMACSHA256='));
+
+        return hash_equals($expectedFull, $headerSignature) || hash_equals($expectedRaw, $headerSignature);
+    }
+
+    /**
+     * Cek status transaksi langsung ke DOKU Order Status API (GET /orders/v1/status/{invoice_number})
+     */
+    public static function syncDokuStatus(array $order): ?string
+    {
+        if (($order['payment_provider'] ?? '') !== 'doku' || ($order['status'] ?? '') !== 'PENDING') {
+            return null;
+        }
+        $clientId = trim(SettingsService::get('doku_client_id'));
+        $secretKey = trim(SettingsService::get('doku_secret_key'));
+        if ($clientId === '' || $secretKey === '') {
+            return null;
+        }
+
+        $sandbox = SettingsService::get('payment_sandbox', '0') === '1';
+        $base = $sandbox ? 'https://api-sandbox.doku.com' : 'https://api.doku.com';
+        $target = '/orders/v1/status/' . rawurlencode($order['order_code']);
+        $requestId = self::generateUuidV4();
+        $timestamp = gmdate('Y-m-d\TH:i:s\Z');
+        $sig = self::buildDokuSignature($clientId, $requestId, $timestamp, $target, $secretKey, null);
+
+        $res = self::httpGetJson($base . $target, [
+            'Accept: application/json',
+            'Client-Id: ' . $clientId,
+            'Request-Id: ' . $requestId,
+            'Request-Timestamp: ' . $timestamp,
+            'Signature: ' . $sig['signature'],
+        ]);
+
+        $body = is_array($res['body'] ?? null) ? $res['body'] : [];
+        $txStatus = strtoupper((string) ($body['transaction']['status'] ?? $body['order']['status'] ?? ''));
+        $ref = (string) ($body['transaction']['reference_number'] ?? $body['transaction']['original_request_id'] ?? $order['payment_reference'] ?? '');
+        $paidAmount = (int) round((float) ($body['order']['amount'] ?? 0));
+
+        if ($txStatus === 'SUCCESS') {
+            if ($paidAmount > 0 && $paidAmount !== (int) $order['total_amount']) {
+                OrderService::logWebhook('doku_sync', $order['order_code'], 400, json_encode($body), "Nominal tidak cocok: {$paidAmount} vs {$order['total_amount']}");
+                return 'PENDING';
+            }
+            OrderService::markAsPaid($order['order_code'], 'doku_sync', $ref ?: null);
+            return 'PAID';
+        }
+        if ($txStatus === 'EXPIRED') {
+            OrderService::markStatus($order['order_code'], 'EXPIRED');
+            return 'EXPIRED';
+        }
+        if (in_array($txStatus, ['FAILED', 'CANCELLED', 'REFUNDED'], true)) {
+            OrderService::markStatus($order['order_code'], 'CANCELLED');
+            return 'CANCELLED';
+        }
+        return $txStatus !== '' ? 'PENDING' : null;
+    }
+
+    /**
+     * Uji koneksi Client ID & Secret Key DOKU (Sandbox / Produksi)
+     */
+    public static function testDokuConnection(): array
+    {
+        $clientId = trim(SettingsService::get('doku_client_id'));
+        $secretKey = trim(SettingsService::get('doku_secret_key'));
+        if ($clientId === '' || $secretKey === '') {
+            return ['ok' => false, 'message' => 'Client ID atau Secret Key DOKU masih kosong. Simpan keduanya terlebih dahulu.'];
+        }
+
+        $sandbox = SettingsService::get('payment_sandbox', '0') === '1';
+        $envLabel = $sandbox ? 'Sandbox' : 'Produksi';
+        $base = $sandbox ? 'https://api-sandbox.doku.com' : 'https://api.doku.com';
+        $target = '/orders/v1/status/OPKIT-PING-TEST-000';
+        $requestId = self::generateUuidV4();
+        $timestamp = gmdate('Y-m-d\TH:i:s\Z');
+        $sig = self::buildDokuSignature($clientId, $requestId, $timestamp, $target, $secretKey, null);
+
+        $res = self::httpGetJson($base . $target, [
+            'Accept: application/json',
+            'Client-Id: ' . $clientId,
+            'Request-Id: ' . $requestId,
+            'Request-Timestamp: ' . $timestamp,
+            'Signature: ' . $sig['signature'],
+        ]);
+
+        $httpCode = (int) ($res['status_code'] ?? 0);
+        $errMsg = (string) ($res['body']['error']['message'] ?? $res['body']['message'] ?? $res['error'] ?? '');
+
+        // Jika Client-Id & Secret Key valid, DOKU membalas 404 (Order not found) atau 200
+        if (in_array($httpCode, [200, 404], true)) {
+            return ['ok' => true, 'message' => "Koneksi DOKU ({$envLabel}) BERHASIL! Client ID dan Secret Key valid serta terautentikasi."];
+        }
+        if (in_array($httpCode, [401, 403], true)) {
+            return ['ok' => false, 'message' => "Autentikasi DOKU ({$envLabel}) DITOLAK (HTTP {$httpCode}): Periksa kembali Client ID, Secret Key, dan pastikan mode Sandbox/Produksi sesuai. ({$errMsg})"];
+        }
+
+        return ['ok' => false, 'message' => "Gagal menghubungi DOKU ({$envLabel}, HTTP {$httpCode}): {$errMsg}"];
+    }
+
+    /**
+     * Buat sesi pembayaran DOKU Checkout v1 (POST /checkout/v1/payment)
+     */
+    private static function createDokuTransaction(array $order, array $items, string $clientId, string $secretKey): array
+    {
+        $sandbox = SettingsService::get('payment_sandbox', '0') === '1';
+        $base = $sandbox ? 'https://api-sandbox.doku.com' : 'https://api.doku.com';
+        $target = '/checkout/v1/payment';
+        $method = $order['payment_method'];
+
+        $lineItems = [];
+        foreach ($items as $item) {
+            $lineItems[] = [
+                'id' => (string) $item['module_key'],
+                'name' => mb_substr((string) $item['module_name'], 0, 64),
+                'price' => (int) $item['price'],
+                'quantity' => 1,
+            ];
+        }
+
+        $phone = preg_replace('/[^0-9]/', '', (string) ($order['customer_whatsapp'] ?? ''));
+        if ($phone === '' || strlen($phone) < 8) {
+            $phone = '6281200000000';
+        } elseif (str_starts_with($phone, '0')) {
+            $phone = '62' . substr($phone, 1);
+        }
+
+        $dueMinutes = max(15, min(1440, (int) SettingsService::get('payment_expiry_hours', '24') * 60));
+        $returnUrl = Helpers::baseUrl('/order/' . $order['order_code']);
+
+        $basePayload = [
+            'order' => [
+                'amount' => (int) $order['total_amount'],
+                'invoice_number' => $order['order_code'],
+                'currency' => 'IDR',
+                'callback_url' => $returnUrl,
+                'callback_url_cancel' => $returnUrl,
+                'auto_redirect' => true,
+                'line_items' => $lineItems,
+            ],
+            'payment' => [
+                'payment_due_date' => $dueMinutes,
+            ],
+            'customer' => [
+                'id' => 'CUST-' . substr(hash('sha256', strtolower((string) $order['customer_email'])), 0, 12),
+                'name' => mb_substr((string) $order['customer_name'], 0, 50),
+                'email' => (string) $order['customer_email'],
+                'phone' => $phone,
+            ],
+        ];
+
+        $methodTypes = match ($method) {
+            'dana' => ['EMONEY_DANA', 'QRIS'],
+            'gopay' => ['QRIS'],
+            default => ['QRIS'],
+        };
+
+        // Percobaan 1: filter channel sesuai pilihan pembeli; Percobaan 2 (fallback): tampilkan semua channel aktif DOKU Checkout
+        $attempts = [
+            ['label' => 'filtered', 'types' => $methodTypes],
+            ['label' => 'all_active', 'types' => null],
+        ];
+
+        $data = [];
+        $paymentUrl = '';
+        $tokenId = '';
+        $lastErr = 'Gagal membuat sesi pembayaran DOKU Checkout.';
+
+        foreach ($attempts as $att) {
+            $payload = $basePayload;
+            if ($att['types'] !== null) {
+                $payload['payment']['payment_method_types'] = $att['types'];
+            }
+
+            $rawBody = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $requestId = self::generateUuidV4();
+            $timestamp = gmdate('Y-m-d\TH:i:s\Z');
+            $sig = self::buildDokuSignature($clientId, $requestId, $timestamp, $target, $secretKey, $rawBody);
+
+            $res = self::httpPostRaw($base . $target, $rawBody, [
+                'Accept: application/json',
+                'Content-Type: application/json',
+                'Client-Id: ' . $clientId,
+                'Request-Id: ' . $requestId,
+                'Request-Timestamp: ' . $timestamp,
+                'Signature: ' . $sig['signature'],
+            ]);
+
+            $httpCode = (int) ($res['status_code'] ?? 0);
+            $respBody = is_array($res['body'] ?? null) ? $res['body'] : [];
+            $urlFound = (string) ($respBody['response']['payment']['url'] ?? $respBody['payment']['url'] ?? '');
+            $tokFound = (string) ($respBody['response']['payment']['token_id'] ?? $respBody['payment']['token'] ?? $respBody['payment']['token_id'] ?? '');
+
+            if (in_array($httpCode, [200, 201], true) && $urlFound !== '') {
+                $data = $respBody;
+                $paymentUrl = $urlFound;
+                $tokenId = $tokFound;
+                break;
+            }
+
+            $errDetail = (string) ($respBody['error']['message'] ?? $respBody['message'] ?? $res['error'] ?? ('HTTP ' . $httpCode));
+            $lastErr = 'DOKU (HTTP ' . $httpCode . '): ' . $errDetail;
+            OrderService::logWebhook(
+                'doku_charge',
+                $order['order_code'],
+                $httpCode ?: 500,
+                json_encode($respBody, JSON_UNESCAPED_UNICODE),
+                'Attempt ' . $att['label'] . ' gagal: ' . $lastErr
+            );
+
+            // Jika error autentikasi (401/403), jangan retry
+            if (in_array($httpCode, [401, 403], true)) {
+                break;
+            }
+        }
+
+        if ($paymentUrl === '') {
+            throw new RuntimeException($lastErr);
+        }
+
+        return [
+            'provider' => 'doku',
+            'reference' => $tokenId !== '' ? $tokenId : $order['order_code'],
+            'payload' => [
+                'mode' => $sandbox ? 'sandbox' : 'production',
+                'method' => $method,
+                'reference' => $tokenId !== '' ? $tokenId : $order['order_code'],
+                'qr_string' => '',
+                'qr_url' => null,
+                'deeplink_url' => null,
+                'checkout_url' => $paymentUrl,
+                'merchant_name' => SettingsService::get('brand_name', 'Operator Kit'),
+                'instructions' => [
+                    'Klik tombol "Buka Halaman Bayar" di samping untuk membuka halaman pembayaran resmi DOKU Checkout.',
+                    'Pilih QRIS, DANA, GoPay (via QRIS), atau metode lain yang tersedia dan selesaikan nominal sebesar ' . Helpers::rupiah((int) $order['total_amount']) . '.',
+                    'Setelah pembayaran berhasil, Anda akan diarahkan kembali ke halaman ini dan pesanan otomatis menjadi LUNAS beserta License Key & tombol unduh .zip.',
+                ],
+                'raw' => $data,
+            ],
+        ];
+    }
+
+    private static function generateUuidV4(): string
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
 
     /**
@@ -602,6 +927,11 @@ class PaymentService
 
     private static function httpPostJson(string $url, array $data, array $headers): array
     {
+        return self::httpPostRaw($url, json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}', $headers);
+    }
+
+    private static function httpPostRaw(string $url, string $rawBody, array $headers): array
+    {
         if (!function_exists('curl_init')) {
             return ['status_code' => 0, 'body' => [], 'error' => 'Ekstensi PHP cURL tidak tersedia.'];
         }
@@ -609,7 +939,7 @@ class PaymentService
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => json_encode($data),
+            CURLOPT_POSTFIELDS => $rawBody,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_TIMEOUT => 20,
         ]);

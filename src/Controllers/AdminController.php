@@ -373,6 +373,8 @@ class AdminController
             'tripay_private_key',
             'tripay_merchant_code',
             'tripay_qris_channel',
+            'doku_client_id',
+            'doku_secret_key',
             'google_client_id',
             'google_client_secret',
         ];
@@ -425,6 +427,19 @@ class AdminController
         }
 
         $res = PaymentService::testMidtransConnection();
+        Helpers::flash($res['ok'] ? 'success' : 'error', $res['message']);
+        Helpers::redirect('/admin/settings');
+    }
+
+    public static function testDoku(): void
+    {
+        Helpers::requireAdmin();
+        if (!Helpers::verifyCsrf($_POST['_csrf'] ?? null)) {
+            Helpers::flash('error', 'Token keamanan tidak valid.');
+            Helpers::redirect('/admin/settings');
+        }
+
+        $res = PaymentService::testDokuConnection();
         Helpers::flash($res['ok'] ? 'success' : 'error', $res['message']);
         Helpers::redirect('/admin/settings');
     }

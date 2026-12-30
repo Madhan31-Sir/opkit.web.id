@@ -64,8 +64,14 @@ class WebhookController
         $txStatus = (string) ($payload['transaction_status'] ?? '');
         $fraudStatus = (string) ($payload['fraud_status'] ?? 'accept');
         $txId = (string) ($payload['transaction_id'] ?? '');
+        $grossAmount = (int) round((float) ($payload['gross_amount'] ?? 0));
 
         if (in_array($txStatus, ['settlement', 'capture'], true) && $fraudStatus === 'accept') {
+            $order = OrderService::findByCode($orderCode);
+            if ($order && $grossAmount > 0 && $grossAmount !== (int) $order['total_amount']) {
+                OrderService::logWebhook('midtrans', $orderCode, 400, $raw, "Nominal tidak cocok: {$grossAmount} vs {$order['total_amount']}");
+                Helpers::json(['message' => 'Amount mismatch'], 400);
+            }
             OrderService::markAsPaid($orderCode, 'midtrans', $txId ?: null);
         } elseif ($txStatus === 'expire') {
             OrderService::markStatus($orderCode, 'EXPIRED');
@@ -107,8 +113,14 @@ class WebhookController
         $orderCode = (string) ($payload['merchant_ref'] ?? '');
         $status = strtoupper((string) ($payload['status'] ?? ''));
         $ref = (string) ($payload['reference'] ?? '');
+        $paidAmount = (int) round((float) ($payload['total_amount'] ?? $payload['amount_received'] ?? 0));
 
         if ($status === 'PAID') {
+            $order = OrderService::findByCode($orderCode);
+            if ($order && $paidAmount > 0 && $paidAmount < (int) $order['total_amount']) {
+                OrderService::logWebhook('tripay', $orderCode, 400, $raw, "Nominal kurang: {$paidAmount} vs {$order['total_amount']}");
+                Helpers::json(['success' => false, 'message' => 'Amount mismatch'], 400);
+            }
             OrderService::markAsPaid($orderCode, 'tripay', $ref ?: null);
         } elseif ($status === 'EXPIRED') {
             OrderService::markStatus($orderCode, 'EXPIRED');
@@ -121,5 +133,54 @@ class WebhookController
         }
 
         Helpers::json(['success' => true]);
+    }
+
+    /**
+     * Webhook Resmi DOKU Checkout (QRIS / DANA / GoPay via QRIS / VA Bank)
+     * URL Notification di Dashboard DOKU: https://opkit.web.id/api/webhook/doku
+     */
+    public static function doku(): void
+    {
+        $raw = file_get_contents('php://input') ?: '';
+        $headerSignature = (string) ($_SERVER['HTTP_SIGNATURE'] ?? $_SERVER['HTTP_X_SIGNATURE'] ?? '');
+        $headerClientId = (string) ($_SERVER['HTTP_CLIENT_ID'] ?? '');
+        $headerRequestId = (string) ($_SERVER['HTTP_REQUEST_ID'] ?? '');
+        $headerTimestamp = (string) ($_SERVER['HTTP_REQUEST_TIMESTAMP'] ?? '');
+        $requestTarget = parse_url($_SERVER['REQUEST_URI'] ?? '/api/webhook/doku', PHP_URL_PATH) ?: '/api/webhook/doku';
+
+        $payload = json_decode($raw, true);
+        if (!is_array($payload)) {
+            OrderService::logWebhook('doku', null, 400, $raw, 'Invalid JSON payload');
+            Helpers::json(['message' => 'Invalid JSON'], 400);
+        }
+
+        $orderCode = (string) ($payload['order']['invoice_number'] ?? '');
+        if (!PaymentService::verifyDokuSignature($raw, $headerSignature, $headerClientId, $headerRequestId, $headerTimestamp, $requestTarget)) {
+            OrderService::logWebhook('doku', $orderCode ?: null, 403, $raw, 'Invalid DOKU signature');
+            Helpers::json(['message' => 'Invalid signature'], 403);
+        }
+
+        $txStatus = strtoupper((string) ($payload['transaction']['status'] ?? $payload['order']['status'] ?? ''));
+        $ref = (string) ($payload['transaction']['reference_number'] ?? $payload['transaction']['original_request_id'] ?? $headerRequestId);
+        $paidAmount = (int) round((float) ($payload['order']['amount'] ?? 0));
+
+        if ($txStatus === 'SUCCESS') {
+            $order = OrderService::findByCode($orderCode);
+            if ($order && $paidAmount > 0 && $paidAmount !== (int) $order['total_amount']) {
+                OrderService::logWebhook('doku', $orderCode, 400, $raw, "Nominal tidak cocok: {$paidAmount} vs {$order['total_amount']}");
+                Helpers::json(['message' => 'Amount mismatch'], 400);
+            }
+            OrderService::markAsPaid($orderCode, 'doku', $ref ?: null);
+        } elseif ($txStatus === 'EXPIRED') {
+            OrderService::markStatus($orderCode, 'EXPIRED');
+            OrderService::logWebhook('doku', $orderCode, 200, $raw, 'DOKU EXPIRED');
+        } elseif (in_array($txStatus, ['FAILED', 'CANCELLED', 'REFUNDED'], true)) {
+            OrderService::markStatus($orderCode, 'CANCELLED');
+            OrderService::logWebhook('doku', $orderCode, 200, $raw, 'DOKU ' . $txStatus);
+        } else {
+            OrderService::logWebhook('doku', $orderCode, 200, $raw, 'DOKU status: ' . $txStatus);
+        }
+
+        Helpers::json(['ok' => true]);
     }
 }

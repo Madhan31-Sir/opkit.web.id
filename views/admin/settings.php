@@ -68,8 +68,9 @@ $tripayQris = $settings['tripay_qris_channel'] ?? 'QRIS2';
             <div class="form-group">
                 <label for="payment_provider">Provider Pembayaran Aktif</label>
                 <select id="payment_provider" name="payment_provider">
-                    <option value="tripay" <?= $provider === 'tripay' ? 'selected' : '' ?>>Tripay Payment Gateway (Direkomendasikan — QRIS, GoPay via QRIS, &amp; DANA)</option>
-                    <option value="midtrans" <?= $provider === 'midtrans' ? 'selected' : '' ?>>Midtrans Core API (QRIS &amp; GoPay)</option>
+                    <option value="doku" <?= $provider === 'doku' ? 'selected' : '' ?>>DOKU Checkout (QRIS, DANA, GoPay via QRIS, &amp; VA Bank)</option>
+                    <option value="midtrans" <?= $provider === 'midtrans' ? 'selected' : '' ?>>Midtrans Core API / Snap (QRIS &amp; GoPay)</option>
+                    <option value="tripay" <?= $provider === 'tripay' ? 'selected' : '' ?>>Tripay Payment Gateway (QRIS, GoPay via QRIS, &amp; DANA)</option>
                     <option value="simulation" <?= $provider === 'simulation' ? 'selected' : '' ?>>Mode Simulasi Pengujian (Khusus Uji Lokal)</option>
                 </select>
             </div>
@@ -131,6 +132,22 @@ $tripayQris = $settings['tripay_qris_channel'] ?? 'QRIS2';
                     <input type="text" id="midtrans_merchant_id" name="midtrans_merchant_id" value="<?= Helpers::e($settings['midtrans_merchant_id'] ?? '') ?>" placeholder="G123456789 (boleh dikosongkan)">
                 </div>
             </div>
+
+            <div class="gateway-box" style="border-color: #dc2626; background:#fffafa; grid-column: 1 / -1;">
+                <h3>Konfigurasi DOKU Checkout (Jokul)</h3>
+                <p class="field-help">Notification / Webhook URL di Dashboard DOKU:<br><code><?= Helpers::e(Helpers::baseUrl('/api/webhook/doku')) ?></code></p>
+                <div class="form-grid-2">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="doku_client_id">Client ID</label>
+                        <input type="text" id="doku_client_id" name="doku_client_id" value="<?= Helpers::e($settings['doku_client_id'] ?? '') ?>" placeholder="Contoh: BRN-0209-1700000000000">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="doku_secret_key">Secret Key</label>
+                        <input type="text" id="doku_secret_key" name="doku_secret_key" value="<?= Helpers::e($settings['doku_secret_key'] ?? '') ?>" placeholder="Contoh: SK-xxxxxxxxxxxx">
+                    </div>
+                </div>
+                <small class="field-help" style="margin-top:8px;">Diambil dari Dashboard DOKU &rarr; Menu <strong>Integration &rarr; Credentials</strong> (Sandbox atau Production sesuai checkbox Mode Sandbox di atas).</small>
+            </div>
         </div>
     </div>
 
@@ -176,9 +193,13 @@ $tripayQris = $settings['tripay_qris_channel'] ?? 'QRIS2';
             <p>Setelah menyimpan key di atas, klik tombol sesuai gateway yang Anda gunakan untuk memastikan koneksi API aktif.</p>
         </div>
         <div class="admin-head-actions">
+            <form method="POST" action="/admin/settings/test-doku">
+                <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">
+                <button type="submit" class="btn btn-primary btn-sm">Uji Koneksi DOKU</button>
+            </form>
             <form method="POST" action="/admin/settings/test-midtrans">
                 <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">
-                <button type="submit" class="btn btn-primary btn-sm">Uji Koneksi Midtrans</button>
+                <button type="submit" class="btn btn-outline btn-sm">Uji Koneksi Midtrans</button>
             </form>
             <form method="POST" action="/admin/settings/test-tripay">
                 <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">

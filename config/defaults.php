@@ -68,6 +68,10 @@ return [
             'merchant_code' => '',
             'qris_channel' => 'QRIS2', // QRIS2 (disarankan Tripay) atau QRIS / QRISC
         ],
+        'doku' => [
+            'client_id' => '',
+            'secret_key' => '',
+        ],
     ],
 
     // Konfigurasi Login Pembeli (Google OAuth 2.0 & Email)

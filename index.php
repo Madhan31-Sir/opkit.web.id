@@ -146,6 +146,11 @@ if ($path === '/api/webhook/tripay' && $method === 'POST') {
     exit;
 }
 
+if ($path === '/api/webhook/doku' && $method === 'POST') {
+    WebhookController::doku();
+    exit;
+}
+
 if ($path === '/api/v1/check' && $method === 'GET') {
     StorefrontController::apiLicenseCheck();
     exit;
@@ -260,6 +265,10 @@ if ($path === '/admin/settings/test-tripay' && $method === 'POST') {
 }
 if ($path === '/admin/settings/test-midtrans' && $method === 'POST') {
     AdminController::testMidtrans();
+    exit;
+}
+if ($path === '/admin/settings/test-doku' && $method === 'POST') {
+    AdminController::testDoku();
     exit;
 }
 

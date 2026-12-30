@@ -298,6 +298,8 @@ class Database
                 'tripay_private_key' => $cfg['payment']['tripay']['private_key'],
                 'tripay_merchant_code' => $cfg['payment']['tripay']['merchant_code'],
                 'tripay_qris_channel' => $cfg['payment']['tripay']['qris_channel'] ?? 'QRIS2',
+                'doku_client_id' => $cfg['payment']['doku']['client_id'] ?? '',
+                'doku_secret_key' => $cfg['payment']['doku']['secret_key'] ?? '',
                 'google_client_id' => $cfg['oauth']['google_client_id'] ?? '',
                 'google_client_secret' => $cfg['oauth']['google_client_secret'] ?? '',
             ];
