@@ -17,7 +17,7 @@ $flashError = Helpers::flash('error');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="<?= Helpers::e(Helpers::asset('/assets/css/style.css')) ?>">
 </head>
 <body class="admin-body">
 <div class="admin-shell">
@@ -77,6 +77,6 @@ $flashError = Helpers::flash('error');
         </div>
     </div>
 </div>
-<script src="/assets/js/app.js"></script>
+<script src="<?= Helpers::e(Helpers::asset('/assets/js/app.js')) ?>"></script>
 </body>
 </html>

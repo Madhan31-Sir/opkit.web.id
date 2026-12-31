@@ -57,6 +57,17 @@ class Helpers
         return '/' . ltrim($path, '/');
     }
 
+    public static function asset(string $path): string
+    {
+        $clean = '/' . ltrim($path, '/');
+        $full = __DIR__ . '/..' . $clean;
+        if (is_file($full)) {
+            $ver = (string) @filemtime($full) . '-' . (string) @filesize($full);
+            return $clean . '?v=' . $ver;
+        }
+        return $clean;
+    }
+
     public static function whatsappUrl(string $phone, string $message): string
     {
         $clean = preg_replace('/[^0-9]/', '', $phone);
