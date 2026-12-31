@@ -14,6 +14,13 @@ $icons = [
     'book' => 'Buku Induk Siswa',
     'calendar' => 'Kalender / Roster',
     'user-cog' => 'Akun Multi-Role WKM',
+    'user-plus' => 'PPDB / Pendaftaran Siswa',
+    'laptop' => 'Ujian Online (CBT)',
+    'book-open' => 'Perpustakaan Digital',
+    'package' => 'Sarana & Prasarana',
+    'clipboard-check' => 'Supervisi Akademik Guru',
+    'sliders' => 'Customize Navbar Publik',
+    'palette' => 'Tema Pastel / Ceria',
     'layers' => 'Bundel Tema Premium',
     'award' => 'Tema Klasik / Prestasi',
     'globe' => 'Tema Bento / Web',
@@ -50,7 +57,7 @@ $icons = [
             <div class="form-group">
                 <label for="module_key">Module Key (Sesuai config/modules.php SekolahSite) <span class="req">*</span></label>
                 <input type="text" id="module_key" name="module_key" required placeholder="Contoh: perpustakaan, ppdb, persuratan" value="<?= Helpers::e((string) ($module['module_key'] ?? '')) ?>">
-                <small class="field-help">Huruf kecil &amp; underscore. Contoh resmi SekolahSite: <code>siswa_guru</code>, <code>persuratan</code>, <code>kartu_identitas</code>, <code>studio_foto</code>, <code>buku_induk</code>, <code>roster</code>, <code>akun</code>, <code>tema_premium</code>.</small>
+                <small class="field-help">Huruf kecil &amp; underscore. Contoh resmi SekolahSite: <code>siswa_guru</code>, <code>persuratan</code>, <code>kartu_identitas</code>, <code>studio_foto</code>, <code>buku_induk</code>, <code>roster</code>, <code>akun</code>, <code>ppdb</code>, <code>cbt</code>, <code>perpustakaan</code>, <code>sarpras</code>, <code>supervisi_guru</code>, <code>custom_navbar</code>, <code>tema_madani</code>, <code>tema_ceria</code>, <code>tema_premium</code>.</small>
             </div>
 
             <div class="form-group">

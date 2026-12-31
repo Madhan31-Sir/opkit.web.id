@@ -1,7 +1,20 @@
 <?php
 
 use OpKit\Helpers;
+use OpKit\Services\ModuleService;
+
+$pendingSync = ModuleService::pendingCatalogCount();
 ?>
+
+<?php if ($pendingSync > 0): ?>
+    <div class="alert alert-success" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <span>Ada <strong><?= $pendingSync ?> produk add-on / tema baru</strong> di katalog default yang siap ditambahkan &amp; ditautkan file ZIP-nya secara otomatis!</span>
+        <form method="POST" action="/admin/modules/sync-catalog">
+            <input type="hidden" name="_csrf" value="<?= Helpers::e(Helpers::csrfToken()) ?>">
+            <button type="submit" class="btn btn-primary btn-sm">Sinkronkan Sekarang</button>
+        </form>
+    </div>
+<?php endif; ?>
 
 <div class="admin-panel-card">
     <div class="admin-card-head">

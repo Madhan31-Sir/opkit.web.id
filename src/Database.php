@@ -324,8 +324,17 @@ class Database
         $moduleCount = (int) $pdo->query('SELECT COUNT(*) FROM modules')->fetchColumn();
         if ($moduleCount === 0) {
             $packagesDir = __DIR__ . '/../storage/packages';
+            $bundledDir = __DIR__ . '/../storage/bundled-packages';
             if (!is_dir($packagesDir)) {
                 mkdir($packagesDir, 0755, true);
+            }
+            if (is_dir($bundledDir)) {
+                foreach (glob($bundledDir . '/*.zip') ?: [] as $srcZip) {
+                    $dstZip = $packagesDir . '/' . basename($srcZip);
+                    if (!is_file($dstZip)) {
+                        @copy($srcZip, $dstZip);
+                    }
+                }
             }
 
             $stmt = $pdo->prepare("

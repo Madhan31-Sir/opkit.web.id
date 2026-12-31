@@ -33,6 +33,29 @@ class ModuleService
         return $dir;
     }
 
+    public static function bundledPackagesDir(): string
+    {
+        return __DIR__ . '/../../storage/bundled-packages';
+    }
+
+    /**
+     * Hitung berapa item katalog default terbaru yang belum ada di database.
+     */
+    public static function pendingCatalogCount(): int
+    {
+        $cfg = Database::config();
+        $pdo = Database::pdo();
+        $existing = $pdo->query('SELECT module_key FROM modules')->fetchAll(\PDO::FETCH_COLUMN);
+        $existingMap = array_flip(array_map('strval', $existing ?: []));
+        $missing = 0;
+        foreach (($cfg['seed_modules'] ?? []) as $m) {
+            if (!isset($existingMap[$m['module_key']])) {
+                $missing++;
+            }
+        }
+        return $missing;
+    }
+
     public static function all(bool $onlyActive = false): array
     {
         $pdo = Database::pdo();
@@ -109,12 +132,12 @@ class ModuleService
             $check->execute([$m['module_key']]);
             $existing = $check->fetch();
             if ($existing) {
-                // Perbarui metadata Paket Gratis & recommended_zip jika kosong
-                if ($m['module_key'] === 'free_edition') {
+                // Perbarui metadata Paket Gratis & Modul Akun (fitur baru pilih add-on per akun)
+                if (in_array($m['module_key'], ['free_edition', 'akun'], true)) {
                     $u = $pdo->prepare("
                         UPDATE modules
                         SET name = ?, short_name = ?, badge = ?, summary = ?, description = ?,
-                            features_json = ?, changelog = ?, recommended_zip = ?, is_active = 1, updated_at = ?
+                            features_json = ?, changelog = ?, recommended_zip = ?, sort_order = ?, is_active = 1, updated_at = ?
                         WHERE id = ?
                     ");
                     $u->execute([
@@ -125,7 +148,8 @@ class ModuleService
                         $m['description'],
                         json_encode($m['features'], JSON_UNESCAPED_UNICODE),
                         $m['changelog'],
-                        $m['recommended_zip'] ?? 'paket-gratis-v1.0.0.zip',
+                        $m['recommended_zip'] ?? null,
+                        $m['sort_order'],
                         $now,
                         $existing['id'],
                     ]);
@@ -169,9 +193,38 @@ class ModuleService
             $deactivated = $stmtDeact->rowCount();
         }
 
-        // Otomatis tautkan file ZIP yang sudah tersedia di storage/packages/ sesuai recommended_zip
+        // Pastikan pengaturan demo_url & demo_admin_note ikut terisi pada instalasi lama
+        $curDemoUrl = trim(SettingsService::get('demo_url', ''));
+        $curDemoNote = trim(SettingsService::get('demo_admin_note', ''));
+        $demoUpdates = [];
+        if ($curDemoUrl === '') {
+            $demoUpdates['demo_url'] = (string) ($cfg['store']['demo_url'] ?? 'https://demo.opkit.web.id');
+        }
+        if ($curDemoNote === '' || str_contains($curDemoNote, 'klik chat WA untuk akses cepat')) {
+            $demoUpdates['demo_admin_note'] = (string) ($cfg['store']['demo_admin_note'] ?? '');
+        }
+        if (!empty($demoUpdates)) {
+            SettingsService::setMany($demoUpdates);
+        }
+
+        // Salin paket rilis resmi bawaan dari storage/bundled-packages/ ke storage/packages/ bila ada/lebih baru
         $pkgDir = self::packagesDir();
-        $rows = $pdo->query('SELECT id, recommended_zip, zip_filename FROM modules WHERE is_active = 1')->fetchAll();
+        $bundledDir = self::bundledPackagesDir();
+        if (is_dir($bundledDir)) {
+            foreach (glob($bundledDir . '/*.zip') ?: [] as $srcZip) {
+                $bn = basename($srcZip);
+                $dstZip = $pkgDir . '/' . $bn;
+                $needsCopy = !is_file($dstZip)
+                    || filesize($srcZip) !== filesize($dstZip)
+                    || md5_file($srcZip) !== md5_file($dstZip);
+                if ($needsCopy) {
+                    @copy($srcZip, $dstZip);
+                }
+            }
+        }
+
+        // Otomatis tautkan & perbarui ukuran file ZIP yang tersedia di storage/packages/ sesuai recommended_zip
+        $rows = $pdo->query('SELECT id, recommended_zip, zip_filename, zip_size FROM modules WHERE is_active = 1')->fetchAll();
         $updZip = $pdo->prepare('UPDATE modules SET zip_filename = ?, zip_original_name = ?, zip_size = ?, zip_uploaded_at = ?, updated_at = ? WHERE id = ?');
         foreach ($rows as $row) {
             $recZip = basename(trim((string) ($row['recommended_zip'] ?? '')));
@@ -181,8 +234,13 @@ class ModuleService
             $existingFile = trim((string) ($row['zip_filename'] ?? ''));
             $existingExists = $existingFile !== '' && is_file($pkgDir . '/' . basename($existingFile));
             $candidatePath = $pkgDir . '/' . $recZip;
-            if (!$existingExists && is_file($candidatePath)) {
-                $updZip->execute([$recZip, $recZip, (int) filesize($candidatePath), $now, $now, (int) $row['id']]);
+            if (!is_file($candidatePath)) {
+                continue;
+            }
+            $candidateSize = (int) filesize($candidatePath);
+            $sameBundledName = $existingFile !== '' && basename($existingFile) === $recZip;
+            if (!$existingExists || ($sameBundledName && (int) ($row['zip_size'] ?? 0) !== $candidateSize)) {
+                $updZip->execute([$recZip, $recZip, $candidateSize, $now, $now, (int) $row['id']]);
                 $updated++;
             }
         }

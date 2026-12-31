@@ -4,6 +4,10 @@ use OpKit\Helpers;
 
 $waPhone = $settings['whatsapp_number'] ?? '6281234567890';
 $waDemoUrl = Helpers::whatsappUrl($waPhone, 'Halo Admin Operator Kit (opkit.web.id), saya ingin bertanya tentang Paket Gratis, Tema Premium, & Add-on SekolahSite.');
+$demoUrl = rtrim((string) ($settings['demo_url'] ?? 'https://demo.opkit.web.id'), '/');
+if ($demoUrl === '') {
+    $demoUrl = 'https://demo.opkit.web.id';
+}
 
 $siswaGuruMod = null;
 foreach ($addonModules as $am) {
@@ -22,6 +26,16 @@ foreach ($themeModules as $tm) {
         $singleThemeMods[] = $tm;
     }
 }
+
+$addonCount = count($addonModules);
+$totalThemeCount = 1 + count($singleThemeMods);
+$demoThemeSlugMap = [
+    'tema_klasik' => 'klasik',
+    'tema_minimalis' => 'minimalis',
+    'tema_futuristik' => 'futuristik',
+    'tema_madani' => 'madani',
+    'tema_ceria' => 'ceria',
+];
 ?>
 
 <!-- HERO SECTION -->
@@ -30,20 +44,24 @@ foreach ($themeModules as $tm) {
         <div class="hero-copy">
             <div class="hero-pill">
                 <span class="dot-live"></span>
-                Paket Gratis Rp 0 &bull; 7 Add-on Modular &bull; 4 Tema &bull; Lisensi Resmi 1 Domain
+                Paket Gratis Rp 0 &bull; <?= $addonCount ?> Add-on Modular &bull; <?= $totalThemeCount ?> Tema &bull; Live Demo 24 Jam
             </div>
             <h1>Website &amp; Sistem Informasi Sekolah / Madrasah <span class="text-gradient">Mulai Gratis, Tambah Fitur 1-Klik</span></h1>
             <p class="hero-lead">
-                Pasang langsung <strong>Paket Gratis</strong> (Website Profil, <strong>Manajemen Berita</strong>, <strong>Manajemen Prestasi</strong>, Pengaturan Lengkap &amp; Tema Nusantara Modern) di cPanel DomaiNesia atau laptop (<code>JALANKAN-LOKAL.bat</code>). Butuh <strong>Siswa &amp; Guru+RDM, Kartu Identitas, Studio Pas Foto AI, Buku Induk, Persuratan, Roster, atau Tema Premium</strong>? Beli sesuai kebutuhan &amp; pasang 1-klik dengan <strong>License Key Resmi</strong>!
+                Pasang langsung <strong>Paket Gratis</strong> (Profil Sekolah, <strong>Berita</strong>, <strong>Prestasi</strong>, &amp; Tema Nusantara Modern) di cPanel DomaiNesia atau laptop Windows. Ingin <strong>Siswa/Guru+RDM, PPDB Online, Ujian CBT Fullscreen, Perpustakaan Digital, Sarpras, Supervisi Guru, Kartu Identitas, Studio Pas Foto AI, Buku Induk, Persuratan, Roster, Customize Navbar,</strong> atau <strong>Tema Madani Pastel &amp; Ceria Taktil</strong>? Coba langsung di Live Demo lalu pasang 1-klik dengan <strong>License Key Resmi</strong>!
             </p>
 
             <div class="hero-cta">
+                <a href="<?= Helpers::e($demoUrl) ?>" target="_blank" rel="noopener" class="btn btn-demo btn-lg">
+                    <?= Helpers::iconSvg('play', 'icon-sm') ?>
+                    Coba Live Demo
+                </a>
                 <a href="<?= !empty($freeWinModule) ? '/download-gratis/' . Helpers::e($freeWinModule['slug']) : ($freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis') ?>" class="btn btn-primary btn-lg">
                     <?= Helpers::iconSvg('download', 'icon-sm') ?>
-                    Unduh Installer Windows (.exe — Rp 0)
+                    Unduh Gratis (.exe)
                 </a>
                 <a href="<?= $freeModule ? '/download-gratis/' . Helpers::e($freeModule['slug']) : '/download-gratis' ?>" class="btn btn-outline btn-lg">
-                    Unduh Paket Hosting (.zip)
+                    Paket Hosting (.zip)
                 </a>
                 <a href="<?= Helpers::e($waDemoUrl) ?>" target="_blank" rel="noopener" class="btn btn-wa btn-lg">
                     <?= Helpers::iconSvg('whatsapp', 'icon-sm') ?>
@@ -53,8 +71,8 @@ foreach ($themeModules as $tm) {
 
             <div class="hero-trust">
                 <div class="trust-item">
-                    <strong>Gratis Siap Online</strong>
-                    <span>Berita + Prestasi + Profil + Tema Modern</span>
+                    <strong>Live Demo Interaktif</strong>
+                    <span>Coba semua <?= $totalThemeCount ?> Tema &amp; <?= $addonCount ?> Add-on tanpa daftar</span>
                 </div>
                 <div class="trust-sep"></div>
                 <div class="trust-item">
@@ -74,35 +92,37 @@ foreach ($themeModules as $tm) {
             <div class="browser-frame">
                 <div class="browser-bar">
                     <div class="browser-dots"><span></span><span></span><span></span></div>
-                    <div class="browser-url">sekolah-madrasah-anda.sch.id</div>
+                    <a href="<?= Helpers::e($demoUrl) ?>" target="_blank" rel="noopener" class="browser-url browser-url-live" title="Buka Live Demo SekolahSite">
+                        <span class="dot-live-sm"></span>demo.opkit.web.id &nearr;
+                    </a>
                     <div class="preview-tabs" role="tablist">
                         <button type="button" class="preview-tab active" data-preview-tab="profil">Profil Publik</button>
                         <button type="button" class="preview-tab" data-preview-tab="admin">Panel Admin</button>
-                        <button type="button" class="preview-tab" data-preview-tab="studio">Kartu &amp; Foto AI</button>
+                        <button type="button" class="preview-tab" data-preview-tab="studio">Add-on Baru</button>
                     </div>
                 </div>
 
                 <!-- Tab 1: Website Profil Publik -->
                 <div class="preview-pane active" data-preview-pane="profil">
                     <div class="mock-hero-banner">
-                        <span class="mock-chip">Paket Gratis (Nusantara Modern) &bull; +3 Tema Premium</span>
+                        <span class="mock-chip">Paket Gratis (Nusantara Modern) &bull; +<?= max(0, $totalThemeCount - 1) ?> Tema Premium</span>
                         <h3>Madrasah / Sekolah Unggul Berkarakter Digital</h3>
-                        <p>Berita SEO, Prestasi Siswa, Akreditasi, Program Unggulan, Fasilitas, Visi-Misi, Pimpinan, PPDB, Ticker &amp; WA.</p>
+                        <p>Berita SEO, Prestasi Siswa, PPDB Online, Perpustakaan Digital, Portal CBT, &amp; Customize Navbar Publik.</p>
                         <div class="mock-search">
-                            <span>Live Search</span> berita kegiatan &amp; prestasi siswa secara instan...
+                            <span>Live Search</span> berita kegiatan, katalog buku &amp; prestasi siswa secara instan...
                         </div>
                     </div>
                     <div class="mock-stats-row">
                         <div class="mock-stat"><strong>A</strong><small>Akreditasi</small></div>
-                        <div class="mock-stat"><strong>Gratis</strong><small>Berita &amp; Prestasi</small></div>
-                        <div class="mock-stat"><strong>7</strong><small>Modul Add-on</small></div>
-                        <div class="mock-stat"><strong>4</strong><small>Pilihan Tema</small></div>
+                        <div class="mock-stat"><strong>Gratis</strong><small>Paket Dasar</small></div>
+                        <div class="mock-stat"><strong><?= $addonCount ?></strong><small>Modul Add-on</small></div>
+                        <div class="mock-stat"><strong><?= $totalThemeCount ?></strong><small>Pilihan Tema</small></div>
                     </div>
                     <div class="mock-cards-2">
                         <div class="mock-mini-card">
-                            <span class="tag-emerald">Paket Gratis</span>
-                            <strong>Langsung Online di cPanel / Laptop</strong>
-                            <small>Tanpa setting /public &bull; JALANKAN-LOKAL.bat</small>
+                            <span class="tag-emerald">Live Demo Aktif</span>
+                            <strong>Ganti <?= $totalThemeCount ?> Tema Langsung di Browser</strong>
+                            <small>Termasuk Madani Pastel &amp; Ceria Taktil</small>
                         </div>
                         <div class="mock-mini-card">
                             <span class="tag-indigo">Lisensi 1-Klik</span>
@@ -117,74 +137,161 @@ foreach ($themeModules as $tm) {
                     <div class="mock-admin-layout">
                         <div class="mock-sidebar">
                             <div class="mock-nav-item active">Berita &amp; Prestasi</div>
-                            <div class="mock-nav-item">Pengaturan Web</div>
+                            <div class="mock-nav-item">Pengaturan Tema</div>
                             <div class="mock-nav-item">Lisensi &amp; Update</div>
-                            <div class="mock-nav-sep">ADD-ON MODULAR</div>
+                            <div class="mock-nav-sep">13 ADD-ON MODULAR</div>
                             <div class="mock-nav-item">Siswa, Guru &amp; RDM</div>
-                            <div class="mock-nav-item">Kartu &amp; Pas Foto AI</div>
-                            <div class="mock-nav-item">Buku Induk RDM</div>
-                            <div class="mock-nav-item">Persuratan &amp; Roster</div>
+                            <div class="mock-nav-item">PPDB &amp; Ujian CBT</div>
+                            <div class="mock-nav-item">Perpus &amp; Sarpras</div>
+                            <div class="mock-nav-item">Supervisi &amp; Kartu AI</div>
                         </div>
                         <div class="mock-admin-body">
                             <div class="mock-admin-head">
-                                <strong>Aktivasi Lisensi Resmi &amp; Pasang 1-Klik</strong>
-                                <span class="badge-mini">Terproteksi</span>
+                                <strong>Panel Admin + Hak Akses Add-on per Akun</strong>
+                                <span class="badge-mini">1-Klik Demo</span>
                             </div>
                             <div class="mock-action-list">
                                 <div class="mock-action-row">
-                                    <span>Masukkan <code>OPKIT-XXXX-XXXX</code></span>
-                                    <span class="pill-ok">Domain Terikat</span>
+                                    <span>Aktivasi <code>OPKIT-XXXX-XXXX</code></span>
+                                    <span class="pill-ok">1 Domain</span>
                                 </div>
                                 <div class="mock-action-row">
-                                    <span>Klik Pasang: <code>Siswa, Guru &amp; Tendik</code></span>
-                                    <span class="pill-blue">1-Klik</span>
+                                    <span>Pasang: <code>PPDB + Ujian CBT Fullscreen</code></span>
+                                    <span class="pill-blue">Baru</span>
                                 </div>
                                 <div class="mock-action-row">
-                                    <span>Klik Pasang: <code>Kartu Identitas + Foto AI</code></span>
-                                    <span class="pill-ok">Siap Cetak</span>
+                                    <span>Pasang: <code>Supervisi Guru + Perpustakaan</code></span>
+                                    <span class="pill-ok">PDF/Excel</span>
                                 </div>
                                 <div class="mock-action-row">
-                                    <span>Klik Pasang: <code>Buku Induk + Persuratan</code></span>
-                                    <span class="pill-ok">Modular</span>
+                                    <span>Atur Add-on aktif per akun WKM</span>
+                                    <span class="pill-ok">Multi-Role</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Tab 3: Studio Kartu & Pas Foto AI -->
+                <!-- Tab 3: Sorotan Add-on Baru & Studio -->
                 <div class="preview-pane" data-preview-pane="studio">
                     <div class="mock-kiosk">
                         <div class="mock-kiosk-top">
                             <div>
-                                <span class="kiosk-live">● ADD-ON STUDIO KREATIF SEKOLAH</span>
-                                <h4>Kartu Identitas Drag &amp; Drop + Pas Foto AI</h4>
+                                <span class="kiosk-live">● EKOSISTEM LENGKAP SEKOLAH DIGITAL</span>
+                                <h4>CBT, PPDB, Supervisi, Perpustakaan &amp; Studio Foto AI</h4>
                             </div>
-                            <div class="kiosk-weather">100% Tanpa Kuota</div>
+                            <div class="kiosk-weather"><?= $addonCount ?> Add-on</div>
                         </div>
                         <div class="mock-kiosk-grid">
                             <div class="kiosk-box">
-                                <small>Studio Kartu Identitas (Canva-Style)</small>
+                                <small>Ujian Online (CBT) + Fullscreen</small>
                                 <div class="kiosk-bar"><span style="width:100%"></span></div>
-                                <em>Zoom, Multi-Desain, Barcode &amp; PDF CR-80</em>
+                                <em>Login NISN, Filter Kelas Target &amp; Token</em>
                             </div>
                             <div class="kiosk-box">
-                                <small>Hapus Background Pas Foto AI (Batch)</small>
+                                <small>PPDB Online &amp; Perpustakaan Digital</small>
                                 <div class="kiosk-bar"><span style="width:100%"></span></div>
-                                <em>BRIA RMBG-1.4, BEN2 SOTA &amp; Kuas Manual</em>
+                                <em>Portal Publik, E-Book PDF &amp; Cek Status</em>
                             </div>
                             <div class="kiosk-box">
-                                <small>Buku Induk Siswa Lintas Semester</small>
-                                <div class="kiosk-bar"><span style="width:92%"></span></div>
-                                <em>Tarik Identitas &amp; Raport via Akun Proktor RDM</em>
+                                <small>Supervisi Guru &amp; Sarana Prasarana</small>
+                                <div class="kiosk-bar"><span style="width:96%"></span></div>
+                                <em>Rubrik 20 Indikator, PDF Resmi &amp; KIB Excel</em>
                             </div>
                             <div class="kiosk-box">
-                                <small>Persuratan .docx &amp; Roster Pelajaran</small>
-                                <div class="kiosk-bar"><span style="width:95%"></span></div>
-                                <em>Template Word &amp; Export Excel Otomatis</em>
+                                <small>Kartu Identitas &amp; Pas Foto AI Batch</small>
+                                <div class="kiosk-bar"><span style="width:100%"></span></div>
+                                <em>Drag &amp; Drop CR-80, BRIA/BEN2 &amp; Kuas Manual</em>
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- LIVE DEMO INTERAKTIF SECTION -->
+<section class="section demo-section" id="live-demo">
+    <div class="container">
+        <div class="demo-showcase-card">
+            <div class="demo-showcase-top">
+                <div class="demo-showcase-copy">
+                    <span class="demo-eyebrow">
+                        <span class="dot-live"></span>
+                        LIVE DEMO INTERAKTIF &bull; BUKA LANGSUNG TANPA DAFTAR
+                    </span>
+                    <h2>Uji Sendiri Seluruh <?= $totalThemeCount ?> Tema &amp; <?= $addonCount ?> Add-on di <code>demo.opkit.web.id</code></h2>
+                    <p>
+                        Buktikan langsung kecepatan dan kemudahan <strong>SekolahSite</strong> sebelum membeli! Dilengkapi data sekolah contoh (<em>MIN 1 Nusantara Unggul</em>), tombol <strong>Login 1-Klik</strong> untuk peran Administrator &amp; WKM, serta switcher 6 tema langsung di beranda publik.
+                    </p>
+                    <div class="demo-cta-row">
+                        <a href="<?= Helpers::e($demoUrl) ?>" target="_blank" rel="noopener" class="btn btn-white btn-lg">
+                            <?= Helpers::iconSvg('external-link', 'icon-sm') ?>
+                            Buka Website Demo
+                        </a>
+                        <a href="<?= Helpers::e($demoUrl) ?>/login" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
+                            <?= Helpers::iconSvg('key', 'icon-sm') ?>
+                            Login Admin 1-Klik
+                        </a>
+                    </div>
+                    <div class="demo-limits-note">
+                        <strong>Catatan Mode Demo:</strong> Data direset berkala &amp; dibatasi wajar agar server tetap cepat (maks. 10 siswa contoh, 5 guru, Studio Pas Foto AI maks. 2 foto/proses, cetak maks. 4 kartu/PDF, maks. 5 soal CBT). Versi penuh <strong>tanpa batasan</strong>!
+                    </div>
+                </div>
+
+                <div class="demo-portal-grid">
+                    <a href="<?= Helpers::e($demoUrl) ?>/login" target="_blank" rel="noopener" class="demo-portal-card">
+                        <div class="demo-portal-head">
+                            <span class="demo-portal-icon"><?= Helpers::iconSvg('user-cog', 'icon-sm') ?></span>
+                            <span class="demo-portal-badge">1-Klik Login</span>
+                        </div>
+                        <h3>Panel Admin &amp; Multi-Role WKM</h3>
+                        <p>Coba peran <strong>Administrator (Semua Add-on)</strong>, <strong>WKM Kurikulum</strong>, &amp; <strong>WKM HUMAS</strong> langsung dari halaman <code>/login</code> (sandi: <code>demo1234</code>).</p>
+                        <span class="demo-portal-link">Buka /login &rarr;</span>
+                    </a>
+
+                    <a href="<?= Helpers::e($demoUrl) ?>/ujian" target="_blank" rel="noopener" class="demo-portal-card">
+                        <div class="demo-portal-head">
+                            <span class="demo-portal-icon"><?= Helpers::iconSvg('laptop', 'icon-sm') ?></span>
+                            <span class="demo-portal-badge">CBT Fullscreen</span>
+                        </div>
+                        <h3>Portal Ujian Online Siswa</h3>
+                        <p>Uji masuk CBT menggunakan Token <code>DEMO26</code> &amp; NISN <code>0140000001</code> — nama, kelas, timer, &amp; proteksi layar penuh aktif otomatis.</p>
+                        <span class="demo-portal-link">Buka /ujian &rarr;</span>
+                    </a>
+
+                    <a href="<?= Helpers::e($demoUrl) ?>/ppdb" target="_blank" rel="noopener" class="demo-portal-card">
+                        <div class="demo-portal-head">
+                            <span class="demo-portal-icon"><?= Helpers::iconSvg('user-plus', 'icon-sm') ?></span>
+                            <span class="demo-portal-badge">Layanan Publik</span>
+                        </div>
+                        <h3>Portal PPDB Online</h3>
+                        <p>Coba formulir pendaftaran siswa baru online, cek kuota jalur pendaftaran, serta fitur cek status kelulusan mandiri.</p>
+                        <span class="demo-portal-link">Buka /ppdb &rarr;</span>
+                    </a>
+
+                    <a href="<?= Helpers::e($demoUrl) ?>/perpustakaan" target="_blank" rel="noopener" class="demo-portal-card">
+                        <div class="demo-portal-head">
+                            <span class="demo-portal-icon"><?= Helpers::iconSvg('book-open', 'icon-sm') ?></span>
+                            <span class="demo-portal-badge">E-Book &amp; Katalog</span>
+                        </div>
+                        <h3>Perpustakaan Digital Publik</h3>
+                        <p>Jelajahi katalog buku cetak &amp; E-Book PDF sekolah dengan filter kategori dan pencarian judul secara real-time.</p>
+                        <span class="demo-portal-link">Buka /perpustakaan &rarr;</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="demo-theme-bar">
+                <span class="demo-theme-label">Pratinjau Instan <?= $totalThemeCount ?> Tema Publik:</span>
+                <div class="demo-theme-pills">
+                    <a href="<?= Helpers::e($demoUrl) ?>/?theme=modern" target="_blank" rel="noopener" class="demo-theme-pill">Nusantara Modern (Gratis)</a>
+                    <a href="<?= Helpers::e($demoUrl) ?>/?theme=madani" target="_blank" rel="noopener" class="demo-theme-pill pill-new">Madani Pastel &bull; Baru</a>
+                    <a href="<?= Helpers::e($demoUrl) ?>/?theme=ceria" target="_blank" rel="noopener" class="demo-theme-pill pill-new">Ceria Taktil &bull; Baru</a>
+                    <a href="<?= Helpers::e($demoUrl) ?>/?theme=klasik" target="_blank" rel="noopener" class="demo-theme-pill">Akademik Heritage</a>
+                    <a href="<?= Helpers::e($demoUrl) ?>/?theme=minimalis" target="_blank" rel="noopener" class="demo-theme-pill">Editorial Bento</a>
+                    <a href="<?= Helpers::e($demoUrl) ?>/?theme=futuristik" target="_blank" rel="noopener" class="demo-theme-pill">EduTech Aurora</a>
                 </div>
             </div>
         </div>
@@ -260,11 +367,11 @@ foreach ($themeModules as $tm) {
 
                 <ul class="check-list">
                     <li><strong>Manajemen Siswa, Guru &amp; Tendik (+ RDM):</strong> Data lengkap, Siswa Sementara, Excel, &amp; Sinkron RDM URL Proktor / MySQL</li>
-                    <li><strong>Studio Kartu Identitas:</strong> Desain 1 halaman drag &amp; drop, multi-desain bernama, barcode, &amp; PDF CR-80 PVC</li>
-                    <li><strong>Studio Pas Foto AI:</strong> Hapus background massal di browser (BRIA/BEN2/MODNet), kuas manual, warna solid, &amp; ZIP</li>
-                    <li><strong>Buku Induk Siswa:</strong> Arsip permanen biodata &amp; nilai raport lintas semester dari RDM &amp; cetak PDF</li>
-                    <li><strong>Persuratan .docx, Roster Pelajaran, Akun Multi-Role WKM,</strong> serta <strong>3 Tema Premium</strong></li>
-                    <li><strong>Terproteksi 1 Lisensi = 1 Domain:</strong> Aman, resmi, dan bebas ganti domain dengan bantuan admin</li>
+                    <li><strong>PPDB Online, Ujian Online (CBT Fullscreen), &amp; Perpustakaan Digital:</strong> Portal layanan publik &amp; siswa lengkap</li>
+                    <li><strong>Supervisi Akademik Guru, Sarana &amp; Prasarana, serta Customize Navbar Publik:</strong> Administrasi &amp; navigasi makin tertib</li>
+                    <li><strong>Studio Kartu Identitas &amp; Studio Pas Foto AI:</strong> Desain drag &amp; drop CR-80 + hapus background massal di browser</li>
+                    <li><strong>Buku Induk Siswa, Persuratan .docx, Roster Pelajaran, &amp; Akun Multi-Role WKM</strong> (bebas pilih add-on per akun)</li>
+                    <li><strong><?= max(0, $totalThemeCount - 1) ?> Tema Premium + Terproteksi 1 Lisensi = 1 Domain:</strong> Aman, resmi, dan bebas ganti domain lewat admin</li>
                 </ul>
 
                 <div class="compare-foot">
@@ -282,13 +389,13 @@ foreach ($themeModules as $tm) {
     </div>
 </section>
 
-<!-- ETALASE 4 TEMA WEBSITE (1 GRATIS + 3 TEMA PREMIUM) -->
+<!-- ETALASE 6 TEMA WEBSITE (1 GRATIS + 5 TEMA PREMIUM) -->
 <section class="section" id="tema-premium">
     <div class="container">
         <div class="section-head">
-            <span class="eyebrow">Tema Premium &bull; Pasang 1-Klik di Paket Gratis</span>
+            <span class="eyebrow"><?= $totalThemeCount ?> Pilihan Tema Publik &bull; Pasang 1-Klik di Paket Gratis</span>
             <h2>Pilih Tampilan Website yang Paling Cocok untuk Karakter Sekolah Anda</h2>
-            <p>Paket Gratis sudah dibekali Tema <strong>Nusantara Modern</strong>. Ingin tampilan lebih berwibawa, modern Bento Grid, atau futuristik? Beli satuan atau ambil <strong>Bundel 3 Tema Premium</strong> lebih hemat!</p>
+            <p>Paket Gratis sudah dibekali Tema <strong>Nusantara Modern</strong>. Kini tersedia juga <strong>Tema Madani Pastel</strong> &amp; <strong>Tema Ceria Taktil</strong> lengkap menu kustomisasi gambar &amp; halaman berita serasi, serta <strong>Bundel 3 Tema Premium</strong>. Klik <em>Demo</em> untuk pratinjau langsung!</p>
         </div>
 
         <div class="theme-showcase-grid">
@@ -304,7 +411,10 @@ foreach ($themeModules as $tm) {
                     <p>Tampilan bersih, ramah, dan serbaguna — sudah termasuk gratis di dalam Paket Gratis.</p>
                     <div class="theme-foot">
                         <strong class="text-emerald">Gratis (Included)</strong>
-                        <a href="/download-gratis" class="btn btn-outline btn-xs">Unduh Gratis</a>
+                        <div style="display:flex; gap:6px;">
+                            <a href="<?= Helpers::e($demoUrl) ?>/?theme=modern" target="_blank" rel="noopener" class="btn btn-outline btn-xs">Demo &nearr;</a>
+                            <a href="/download-gratis" class="btn btn-primary btn-xs">Unduh</a>
+                        </div>
                     </div>
                 </div>
             </article>
@@ -314,9 +424,12 @@ foreach ($themeModules as $tm) {
                 'tema_klasik' => 'theme-prev-klasik',
                 'tema_minimalis' => 'theme-prev-bento',
                 'tema_futuristik' => 'theme-prev-aurora',
+                'tema_madani' => 'theme-prev-madani',
+                'tema_ceria' => 'theme-prev-ceria',
             ];
             foreach ($singleThemeMods as $tm):
                 $pClass = $themeVisualClass[$tm['module_key']] ?? 'theme-prev-bento';
+                $demoSlug = $demoThemeSlugMap[$tm['module_key']] ?? 'modern';
             ?>
                 <article class="theme-card">
                     <div class="theme-preview <?= $pClass ?>">
@@ -334,9 +447,10 @@ foreach ($themeModules as $tm) {
                                 <?php endif; ?>
                                 <strong><?= Helpers::rupiah($tm['price']) ?></strong>
                             </div>
-                            <div style="display:flex; gap:6px;">
+                            <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+                                <a href="<?= Helpers::e($demoUrl) ?>/?theme=<?= Helpers::e($demoSlug) ?>" target="_blank" rel="noopener" class="btn btn-outline btn-xs" title="Lihat pratinjau langsung tema ini">Demo &nearr;</a>
                                 <a href="/checkout?modules=<?= (int) $tm['id'] ?>" class="btn btn-primary btn-xs">Beli</a>
-                                <button type="button" class="btn btn-outline btn-xs" data-select-module="<?= (int) $tm['id'] ?>">+ Kalkulator</button>
+                                <button type="button" class="btn btn-ghost btn-xs" data-select-module="<?= (int) $tm['id'] ?>" title="Tambahkan ke Kalkulator">+</button>
                             </div>
                         </div>
                     </div>
@@ -368,13 +482,13 @@ foreach ($themeModules as $tm) {
     </div>
 </section>
 
-<!-- KATALOG 7 MODUL ADD-ON MODULAR -->
+<!-- KATALOG <?= $addonCount ?> MODUL ADD-ON MODULAR -->
 <section class="section section-muted" id="modul-addon">
     <div class="container">
         <div class="section-head">
-            <span class="eyebrow">Add-on Fungsional &bull; Pasang 1-Klik dengan License Key</span>
-            <h2>Tambahkan Modul Administrasi Sekolah Kapan Saja</h2>
-            <p>Sekolah tidak perlu membayar fitur yang belum dibutuhkan. Setiap add-on terikat ke <strong>License Key resmi</strong> Anda dan bisa langsung dipasang 1-klik di menu <strong>Lisensi &amp; Update</strong> (<code>/pengaturan/update-sistem</code>).</p>
+            <span class="eyebrow"><?= $addonCount ?> Add-on Fungsional &bull; Pasang 1-Klik dengan License Key</span>
+            <h2>Tambahkan Modul Administrasi &amp; Layanan Sekolah Kapan Saja</h2>
+            <p>Sekolah tidak perlu membayar fitur yang belum dibutuhkan. Setiap add-on terikat ke <strong>License Key resmi</strong> Anda, sudah dapat diuji langsung di <a href="<?= Helpers::e($demoUrl) ?>" target="_blank" rel="noopener"><strong>demo.opkit.web.id</strong></a>, dan langsung terpasang 1-klik di menu <strong>Lisensi &amp; Update</strong>.</p>
         </div>
 
         <div class="addon-grid">
@@ -469,7 +583,7 @@ foreach ($themeModules as $tm) {
                 <!-- Grup 2: Tema Premium -->
                 <?php if (!empty($themeModules)): ?>
                     <div class="config-divider">
-                        <span>2. Tema Premium (Bundel 3 Tema lebih hemat, atau pilih satuan)</span>
+                        <span>2. Tema Premium (<?= count($themeModules) ?> pilihan: Madani Pastel, Ceria Taktil, Satuan, &amp; Bundel 3 Tema)</span>
                     </div>
                     <?php foreach ($themeModules as $tm): ?>
                         <label class="config-item">
@@ -559,8 +673,8 @@ foreach ($themeModules as $tm) {
             </div>
             <div class="step-card">
                 <span class="step-num">02</span>
-                <h3>Pilih Add-on / Tema</h3>
-                <p>Pilih fitur yang dibutuhkan (Siswa &amp; Guru, Kartu Identitas, Pas Foto AI, Buku Induk, Persuratan, Roster, Akun WKM, atau Tema).</p>
+                <h3>Coba Demo &amp; Pilih Add-on</h3>
+                <p>Uji semua fitur di <a href="<?= Helpers::e($demoUrl) ?>" target="_blank" rel="noopener" style="color:#6ee7b7;font-weight:700;">demo.opkit.web.id</a>, lalu pilih add-on (Siswa/Guru, PPDB, CBT, Perpustakaan, Sarpras, Supervisi, Kartu, Pas Foto AI, dll.) atau Tema Premium.</p>
             </div>
             <div class="step-card">
                 <span class="step-num">03</span>
@@ -618,6 +732,10 @@ foreach ($themeModules as $tm) {
                 <p>Unduh Paket Gratis sekarang untuk langsung online di cPanel atau dicoba di laptop, lalu lengkapi fitur sekolah Anda satu per satu dengan License Key resmi.</p>
             </div>
             <div class="cta-banner-actions">
+                <a href="<?= Helpers::e($demoUrl) ?>" target="_blank" rel="noopener" class="btn btn-demo btn-lg">
+                    <?= Helpers::iconSvg('play', 'icon-sm') ?>
+                    Coba Live Demo
+                </a>
                 <a href="/download-gratis" class="btn btn-white btn-lg">Unduh Paket Gratis</a>
                 <a href="/checkout" class="btn btn-primary btn-lg">Pilih Add-on &amp; Tema</a>
                 <a href="<?= Helpers::e($waDemoUrl) ?>" target="_blank" rel="noopener" class="btn btn-wa btn-lg">
